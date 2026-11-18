@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 SerenIT ApS and Prompted EV
+#
+# Dependency audit (2026-11-18): RustSec advisories for both Cargo locks, npm's
+# for both package locks. Added after three weeks without a check had let 26
+# advisories collect (0.3.3). Its own workflow, not a job in `ci.yml`: the
+# weekly run catches an advisory published against an unchanged lock, and a red
+# audit does not hold back a package built from a green tree.
+#
+# Fails on a vulnerability (cargo audit's default) or an npm advisory of
+# moderate or higher; cargo audit's warnings (unmaintained, unsound, yanked)
+# are printed, not failed on, since most have no fix to take.
+#
+# Gated as `ci.yml` is (D-067): public repository on every trigger, private
+# only by hand.
+
+name: Audit
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+jobs:
+  audit:
+    if: github.event_name == 'workflow_dispatch' || github.repository != 'Git-SerenIT/Sluse-Private'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit@0.23.0
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+
+      # Every step runs, so one red lock does not hide another.
+      - name: cargo audit, the root workspace
+        if: ${{ !cancelled() }}
+        run: cargo audit -f Cargo.lock
+      - name: cargo audit, the shell
+        if: ${{ !cancelled() }}
+        run: cargo audit -f ui/shell/src-tauri/Cargo.lock
+      - name: npm audit, the shell
+        if: ${{ !cancelled() }}
+        working-directory: ui/shell
+        run: npm audit --audit-level=moderate
+      - name: npm audit, the reference server
+        if: ${{ !cancelled() }}
+        working-directory: examples/mcp-reference-server
+        run: npm audit --audit-level=moderate

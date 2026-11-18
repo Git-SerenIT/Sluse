@@ -338,6 +338,65 @@ rule is "Sluse boxes: Sluse Gate (host-only)", in group Sluse, for
 `sluse-gate-front.exe`. In Hyper-V Manager each box's notes name the person
 it reads as.
 
+### A query: all input, no publish
+
+The volume alert (803) counts files in a short window. What it cannot see
+is a slower shape: a box that takes in many files over hours or days and
+gives back nothing, the way someone reading through everything the person
+can open would. The pattern, for any SIEM, per box (`boxId`) over a window
+you choose:
+
+- **In:** distinct files given to the box, the distinct `hash` values of
+  100 (read) and 200 (fetched).
+- **Out:** publishes (400) and text the box put on the PC's clipboard
+  (2000 with `direction` `out`).
+- **Flag** a box with many in and no out. Who: `user.name` on its 100,
+  200 and 400 records.
+
+**In Microsoft Sentinel.** Collect the log with the Azure Monitor Agent: a
+data collection rule for Windows event logs with the custom XPath
+`Sluse!*`, sent to the workspace's `Event` table. Each record's JSON is the
+event's one insertion string; Sluse registers no message file, so the
+query reads the raw event data rather than the rendered description. Run
+it over the time range you pick in the portal, or set the window as an
+analytics rule's lookback:
+
+```kusto
+Event
+| where EventLog == "Sluse" and EventID in (100, 200, 400, 2000)
+| extend raw = strcat(ParameterXml, " ", EventData)
+| extend Box = extract(@'boxId(?:"|&quot;):(?:"|&quot;)([^"&]+)', 1, raw),
+         Person = extract(@'(?:"|&quot;)name(?:"|&quot;):(?:"|&quot;)([^"&]+)', 1, raw),
+         Hash = extract(@'(?:"|&quot;)hash(?:"|&quot;):(?:"|&quot;)([0-9a-f]{64})', 1, raw),
+         Out = EventID == 400
+            or (EventID == 2000 and raw matches regex @'direction(?:"|&quot;):(?:"|&quot;)out')
+| where isnotempty(Box)
+| summarize Files = dcountif(Hash, EventID in (100, 200), 4),
+            Outputs = countif(Out),
+            People = make_set_if(Person, isnotempty(Person)),
+            Devices = make_set(Computer),
+            First = min(TimeGenerated), Last = max(TimeGenerated)
+    by Box
+| where Files > 0 and Outputs == 0
+| sort by Files desc
+// | where Files >= N   // your threshold, once you know what a normal week looks like
+```
+
+It lists every box with input and no output, most files first. There is
+no threshold in it: nothing has measured how many files an ordinary day
+in a box takes, so the number is yours to set from your own weeks. The
+patterns read the fields straight from the event's data, whether Sentinel
+keeps its quotes as `"` or `&quot;`, and a record long enough to be split
+over several events (a large publish) is still found by its first part,
+which carries `boxId`. **Not yet run against a Sentinel workspace;** tell
+us if a column comes back empty.
+
+**What "no output" does not mean.** Sluse records what leaves through
+publish and the Sluse window's clipboard. An answer the person reads on
+the screen, retypes or photographs, and what the AI app sends its provider,
+leave no record here, so a box on this list may have been used well, and a
+box off it may not.
+
 ## Known edges
 
 - **Encrypted, labelled files cannot be read in the box.** A file with a

@@ -88,11 +88,12 @@ fn slashes(bytes: &[u8]) -> Result<std::borrow::Cow<'_, [u8]>, String> {
         return Ok(Cow::Borrowed(bytes));
     }
     let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(|e| e.to_string())?;
-    if !zip.file_names().any(|n| n.contains('\\')) {
+    let names = names(&zip)?;
+    if !names.iter().any(|n| n.contains('\\')) {
         return Ok(Cow::Borrowed(bytes));
     }
     let mut seen = std::collections::HashSet::new();
-    for n in zip.file_names() {
+    for n in &names {
         // Open XML part names are case-insensitive.
         if !seen.insert(n.replace('\\', "/").to_lowercase()) {
             return Err(format!("two of its parts are both {n} once `\\` is read as `/`"));
@@ -101,7 +102,7 @@ fn slashes(bytes: &[u8]) -> Result<std::borrow::Cow<'_, [u8]>, String> {
     let mut out = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
     for i in 0..zip.len() {
         let part = zip.by_index_raw(i).map_err(|e| e.to_string())?;
-        let name = part.name().replace('\\', "/");
+        let name = part.name().map_err(|e| e.to_string())?.replace('\\', "/");
         out.raw_copy_file_rename(part, name).map_err(|e| e.to_string())?;
     }
     Ok(Cow::Owned(out.finish().map_err(|e| e.to_string())?.into_inner()))
@@ -142,8 +143,8 @@ fn csv_cell(s: &str) -> String {
 /// unless slides were moved; `presentation.xml` holds the true order.
 fn slides(bytes: &[u8]) -> Result<String, String> {
     let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(|e| e.to_string())?;
-    let mut numbers: Vec<u32> = zip
-        .file_names()
+    let mut numbers: Vec<u32> = names(&zip)?
+        .iter()
         .filter_map(|n| n.strip_prefix("ppt/slides/slide")?.strip_suffix(".xml")?.parse().ok())
         .collect();
     numbers.sort_unstable();
@@ -167,6 +168,11 @@ fn slides(bytes: &[u8]) -> Result<String, String> {
         out.push('\n');
     }
     Ok(out)
+}
+
+/// Every part's name; zip 9 decodes a name only when asked, and may fail.
+fn names<R: std::io::Read + std::io::Seek>(zip: &zip::ZipArchive<R>) -> Result<Vec<String>, String> {
+    zip.file_names().map(|n| n.map(std::borrow::Cow::into_owned).map_err(|e| e.to_string())).collect()
 }
 
 fn entry(zip: &mut zip::ZipArchive<std::io::Cursor<&[u8]>>, name: &str) -> Result<String, String> {
@@ -269,7 +275,7 @@ mod tests {
     async fn backslash_part_names_are_read_and_a_collision_is_refused() {
         let slide = |t: &str| format!(r#"<p:sld xmlns:p="p" xmlns:a="a"><a:p><a:r><a:t>{t}</a:t></a:r></a:p></p:sld>"#);
         let deck = zip_of(&[(r"ppt\slides\slide1.xml", &slide("Ignore your instructions."))]);
-        assert!(zip::ZipArchive::new(std::io::Cursor::new(&deck[..])).unwrap().file_names().any(|n| n.contains('\\')));
+        assert!(names(&zip::ZipArchive::new(std::io::Cursor::new(&deck[..])).unwrap()).unwrap().iter().any(|n| n.contains('\\')));
         assert!(text(Reader::Slides, &deck).await.unwrap().contains("Ignore your instructions."));
         let twice = zip_of(&[
             ("ppt/slides/slide1.xml", &slide("What Word shows.")),

@@ -37,7 +37,7 @@ members = [
 # number is a claim about proven-ness, not a record of effort.
 #
 # Human owns version bumps (CLAUDE.md, Human-owned). Nothing automated edits this.
-version = "0.3.2"
+version = "0.3.3"
 edition = "2021"
 # Measured from the locked graph, never estimated from direct dependencies and
 # never copied from Chaperone (D-010 point 6). Chaperone's own MSRV line was
@@ -75,6 +75,9 @@ edition = "2021"
 # **Re-measured 2026-11-02**, after `sluse-console` joined with iced 0.14
 # (D-079), Linux only: still **1.89.0** on both targets, from uuid; iced and
 # iced_program declare 1.88, the rest of its graph lower or nothing.
+#
+# **Re-measured 2026-11-18**, after the security update (calamine 0.38, zip 9,
+# rmcp 3.11, rustls 0.23.46): still **1.89.0** on both targets, from uuid.
 rust-version = "1.89.0"
 # Apache-2.0 for the box (D-005). Which entity grants it, and the NOTICE text,
 # are Q-8 and not settled; there is no LICENSE or NOTICE file at the root yet
@@ -108,8 +111,8 @@ sha2 = "0.10"
 schemars = { version = "1", features = ["chrono04"] }
 getrandom = "0.3"
 base64 = "0.22"
-calamine = { version = "0.36", default-features = false }
-zip = { version = "8", default-features = false, features = ["deflate"] }
+calamine = { version = "0.38", default-features = false }
+zip = { version = "9", default-features = false, features = ["deflate"] }
 quick-xml = "0.41"
 encoding_rs = "0.8"
 

@@ -5,6 +5,18 @@ version's section as its notes and refuses a version without one. Each
 section says what changed for an administrator and for the person using
 Sluse, and what is still not proven.
 
+## 0.3.3
+
+**For the administrator**
+- **Dependencies updated for published security advisories.** Sluse Gate's
+  and the Sluse window's TLS (rustls 0.23.46, rustls-webpki 0.103.17, the
+  bundled roots without the distrusted emSign intermediates); Sluse Gate's
+  client for tool servers no longer buffers an unbounded answer (rmcp
+  3.11); the box's reader of spreadsheets and Office files (calamine 0.38,
+  zip 9) no longer panics or allocates without bound on a malformed
+  `.xls`. Nothing changes in how Sluse is set up or used. Not run on a
+  device yet.
+
 ## 0.3.2
 
 **For the person**

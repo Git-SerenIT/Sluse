@@ -30,7 +30,8 @@
 # no MSRV job (the root
 # `Cargo.toml` anticipates one; it needs the floor pinned in an action and the
 # floor is re-derived by hand today), no release job (packaging is its own
-# step), no third-party actions: only GitHub's own (`checkout`, `cache`,
+# step), and one third-party action, `taiki-e/install-action`, for cargo-about;
+# otherwise only GitHub's own (`checkout`, `cache`,
 # `setup-node`, the artifact pair). The toolchains the runners already carry
 # are enough, and a dependency here is a dependency in the thing that builds
 # what a customer installs.
