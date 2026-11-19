@@ -156,7 +156,7 @@ async fn journal_mirror(
 ) -> ApiResult<Json<sluse_proto::wire::JournalAck>> {
     use std::io::Write;
     let caller = session(&b, &headers, Op::Journal, route::JOURNAL)?;
-    let Some((dir, lock)) = b.journal_mirror.as_ref() else {
+    let Some((dir, lock)) = b.journal_mirror.as_deref() else {
         return Err(ApiError(SluseError::AudienceNotServed { audience: "journal mirror".into() }));
     };
     let named = req.session.as_str();
@@ -281,10 +281,20 @@ pub(crate) type ApiResult<T> = Result<T, ApiError>;
 const NO_SESSION: &str = "sess-unknown";
 
 /// Recognise the caller's session, or record the refusal and return it.
+///
+/// A route that reaches a source is refused here while the config names a
+/// platform and none of its configs is in force (D-082): fail closed.
 fn session(core: &Core, headers: &HeaderMap, op: Op, path: &str) -> ApiResult<SessionId> {
     let raw = headers.get(header::SESSION).and_then(|v| v.to_str().ok()).unwrap_or("");
     match core.sessions.recognise(raw, Utc::now()) {
-        Ok(id) => Ok(id),
+        Ok(id) => {
+            if matches!(op, Op::List | Op::Read | Op::Fetch | Op::Metadata | Op::Tools | Op::Call) {
+                if let Some(err) = core.platform_pending() {
+                    return Err(ApiError(core.refuse(core.record(&id, op, path), err)));
+                }
+            }
+            Ok(id)
+        }
         Err(err) => {
             let rec = core.record(&SessionId::new_unchecked(NO_SESSION), op, path);
             Err(ApiError(core.refuse(rec, err)))

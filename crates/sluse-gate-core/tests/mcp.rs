@@ -59,7 +59,7 @@ async fn fx_scoped(protocol: &str, entra_scope: &str) -> Fx {
     let (url, calls, tokens) = crm().await;
     let dir = tempfile::tempdir().unwrap();
     let config = json!({
-        "schemaVersion": 3,
+        "schemaVersion": 4,
         "sources": [{
             "name": "crm",
             "kind": { "type": "mcp", "address": {
@@ -200,7 +200,7 @@ async fn the_stateless_version_lists_and_calls_as_the_person() {
 async fn a_clipboard_transfer_on_the_control_channel_is_one_record() {
     let fx = fx("2025-11-25").await;
     let line = r#"{"direction":"out","bytes":5,"sha256":"2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824","head":"hello","by":"S-1-12-1-1"}"#;
-    control::run(fx.core.clone(), format!("{line}\nnot json\n").as_bytes()).await;
+    control::run(sluse_gate_core::platform::Live::new(fx.core.clone(), None), format!("{line}\nnot json\n").as_bytes()).await;
     let recs = fx.clipboard.lock().unwrap().clone();
     assert_eq!(recs.len(), 1, "{recs:?}");
     let r = &recs[0];

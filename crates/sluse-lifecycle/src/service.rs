@@ -1047,6 +1047,9 @@ impl Service {
             // The control channel's end is Core's stop, so it writes the
             // refusals' counts ([`stop_gate`]).
             ("SLUSE_STOP_ON_EOF", "1".to_owned()),
+            // Each person's last config from the platform (D-082), under the
+            // data directory: SYSTEM and Administrators.
+            ("SLUSE_PLATFORM_CACHE", self.root.join("platform").display().to_string()),
         ];
         if loaded.config.egress.as_ref().and_then(|e| e.log.as_ref()).is_some_and(|l| l.enabled) {
             env.push(("SLUSE_EGRESS_LOG", logs.join("egress.jsonl").display().to_string()));

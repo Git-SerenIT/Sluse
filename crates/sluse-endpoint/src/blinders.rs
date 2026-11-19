@@ -169,6 +169,16 @@ pub fn tell(err: &SluseError, raw: &str) -> Told {
         // Neither of these should reach an agent: the endpoint holds the
         // session and always asks for the `agent` audience. Handled rather than
         // unwrapped, because "should not happen" is how a panic gets written.
+        SluseError::PlatformPending { .. } => format!(
+            "This box has no sources yet, so {raw} was not admitted. They come from the \
+             organisation's Sluse Platform when the user signs in. Ask the user to sign in \
+             in the Sluse window; if they are signed in, they can send the details to their \
+             IT department."
+        ),
+        // Host-side only: a platform config Gate Core refused.
+        SluseError::ConfigRefused { .. } => {
+            format!("Something went wrong handling {raw}. It has been recorded.")
+        }
         SluseError::UnknownSession { .. } => {
             "The session ended. Ask the user to restart the Sluse endpoint.".to_owned()
         }

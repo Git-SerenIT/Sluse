@@ -117,10 +117,11 @@ and then it moves to Status.
   browser, so a browser update cannot take the box's screen away, and the
   console's local port, which any program in the box could call, goes.
 - **0.4:** code signing, built and waiting on the certificate's identity
-  check. And the connections a Sluse Platform will need, **to be done**: a
-  paid platform for running Sluse at scale (teams, a configuration per team,
-  compliance reporting) is planned, and what it needs from the open-source
-  box is found out before anything is built for it.
+  check. And the box's side of a Sluse Platform, **built in 0.4.0, not run
+  yet**: a paid platform for running Sluse at scale (a configuration per
+  team, the records in one place) is being built, and the box talks to it
+  over a public contract (`/v1/`, in `sluse-proto`) as the signed-in
+  person. Without a platform the box works as before.
 - **After 0.4, the pilots decide** what comes next, by what they need. The
   candidates known today:
 

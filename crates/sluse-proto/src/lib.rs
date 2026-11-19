@@ -63,6 +63,8 @@
 //! - [`ports`] — the one port block, 7580 to 7589 (D-029).
 //! - [`pipe`] — the host shell's pipe to the lifecycle service, and the KVP
 //!   bootstrap the service hands the box.
+//! - [`platform`] — the platform channel, `/v1/checkin` and `/v1/records`,
+//!   Gate Core's calls to the Sluse Platform (D-081, D-082).
 
 pub mod audit;
 pub mod config;
@@ -71,6 +73,7 @@ pub mod gate;
 pub mod hash;
 pub mod ids;
 pub mod pipe;
+pub mod platform;
 pub mod ports;
 pub mod wire;
 
@@ -82,7 +85,7 @@ pub use audit::{
 };
 pub use config::{
     AccountsConfig, VibeConfig, VibeProvider, AuditConfig, AuditSinkKind, Authored, BoxSettings, GateConfig, Config, ConfigError, Deployment, Device,
-    EgressConfig, EgressLog, EndpointConfig, EntraConfig, Environment, Loaded, McpProtocol, SensitivityLevel,
+    EgressConfig, EgressLog, EndpointConfig, EntraConfig, Environment, Loaded, McpProtocol, PlatformConfig, SensitivityLevel,
     SourceConfig, SourceKind, VolumeConfig, SCHEMA_VERSION,
 };
 pub use error::{Result, SluseError};

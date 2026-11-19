@@ -59,6 +59,8 @@ rmcp = { workspace = true, features = ["client", "transport-streamable-http-clie
 reqwest = { workspace = true, features = ["form"] }
 jsonwebtoken.workspace = true
 aws-lc-rs.workspace = true
+# The platform channel (D-082): a request goes to whichever config is in force.
+tower = { workspace = true, features = ["util"] }
 
 # Preflight: `CheckTokenMembership`, the registry reads, `NetLocalGroupGetMembers`.
 # Local calls only — never `dsregcmd`, `cmdkey`, `systeminfo` or a network probe,
@@ -82,4 +84,4 @@ windows.workspace = true
 rmcp = { workspace = true, features = ["client", "transport-streamable-http-client-reqwest", "transport-streamable-http-server"] }
 sluse-gate-front = { path = "../sluse-gate-front" }
 tempfile.workspace = true
-tower.workspace = true
+

@@ -167,6 +167,11 @@ pub enum Op {
     /// The tools of the `mcp` sources, listed (D-071). Recorded when refused,
     /// or when a server could not be asked.
     Tools,
+    /// A check-in with the Sluse Platform (D-081, D-082): recorded when it
+    /// brought a new config (admitted, and applied), when that config was
+    /// refused, or when the platform could not be asked. An unchanged answer
+    /// is not recorded.
+    Checkin,
 }
 
 /// How the bytes were delivered, or would have been.
@@ -411,6 +416,8 @@ impl AuditRecord {
         match err {
             SluseError::AccessDenied { detail, .. }
             | SluseError::SourceUnavailable { detail, .. }
+            | SluseError::ConfigRefused { detail }
+            | SluseError::PlatformPending { detail }
                 if !detail.trim().is_empty() =>
             {
                 self.detail = Some(detail.clone());

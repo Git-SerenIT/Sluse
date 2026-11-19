@@ -100,7 +100,7 @@ pub fn write_config(path: &std::path::Path, root: &std::path::Path, pin: &Conten
 pub fn config_json(root: &std::path::Path, pin: &ContentHash) -> (String, String) {
     let authored = format!(
         r#"{{
-          "schemaVersion": 3,
+          "schemaVersion": 4,
           "sources": [{{
             "name": "fixture",
             "kind": {{ "type": "local-folder", "address": {{ "root": {root} }} }},

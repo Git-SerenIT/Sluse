@@ -273,7 +273,7 @@ fn main() -> ExitCode {
     };
     let core = Arc::new(
         Core::new(loaded, compiled, sink, posture).with_entra(entra).with_journal_mirror(mirror).with_window(window)
-            .with_clipboard(clipboard),
+            .with_clipboard(clipboard).with_spool(),
     );
 
     core.report_unavailable();
@@ -288,17 +288,27 @@ fn main() -> ExitCode {
     // as SYSTEM; LOCAL's `sluse start` and CI have no SYSTEM to start it so,
     // and its Front is an ordinary child (D-071).
     let local_service = core.loaded.config.environment != sluse_proto::Environment::Local;
+    // The config in force can change under a platform (D-082): Core's routes
+    // and Front's start follow it.
+    let start = Arc::new(std::sync::RwLock::new(start));
+    let live = sluse_gate_core::platform::Live::new(core, Some(start.clone()));
     let mut router =
-        http::router(core.clone()).merge(front::routes(start, claims.clone())).merge(front::window_route(core.clone()));
+        front::routes(start, claims.clone()).merge(front::window_route(live.clone())).merge(live.router());
     if let Some(e) = enrolment {
         router = router.merge(http::enrol_router(Arc::new(e)));
     }
-    run_front(router, claims, Some(core), local_service)
+    run_front(router, claims, Some(live), local_service)
 }
 
 /// Start Front, serve it until it stops or this process is told to, and
-/// write the refusals' counts at the end. `core` is none for `--proxy`.
-fn run_front(router: axum::Router, claims: Arc<Claims>, core: Option<Arc<Core>>, local_service: bool) -> ExitCode {
+/// write the refusals' counts at the end. `live` is none for `--proxy`.
+/// Front is started again when the platform's config changes the proxy.
+fn run_front(
+    router: axum::Router,
+    claims: Arc<Claims>,
+    live: Option<Arc<sluse_gate_core::platform::Live>>,
+    local_service: bool,
+) -> ExitCode {
     let runtime = match tokio::runtime::Runtime::new() {
         Ok(r) => r,
         Err(e) => {
@@ -307,29 +317,22 @@ fn run_front(router: axum::Router, claims: Arc<Claims>, core: Option<Arc<Core>>,
         }
     };
     let code = runtime.block_on(async move {
-        let started = match front::binary().and_then(|exe| {
-            let log = front_log()?;
-            front::start(&exe, &[], log, local_service)
-        }) {
-            Ok(s) => s,
-            Err(e) => {
-                eprintln!("Gate Front: {e}");
-                return ExitCode::from(EX_CONFIG);
-            }
-        };
-        let mut child = started.child;
-        let serving = tokio::spawn(front::serve(started.io, router));
-        // A sign-in window ends on time, asked or not (D-075).
-        if let Some(core) = core.clone() {
+        // A sign-in window ends on time, asked or not (D-075). The window is
+        // the run's, whichever config is in force.
+        if let Some(window) = live.as_ref().map(|l| l.core().window.clone()) {
             tokio::spawn(async move {
                 let mut each = tokio::time::interval(std::time::Duration::from_secs(1));
                 loop {
                     each.tick().await;
-                    core.window.tick();
+                    window.tick();
                 }
             });
         }
-        println!("Gate Front started; it binds the box's ports and asks here");
+        // The platform, after the sign-in's check-in (D-082). Nothing
+        // without a platform in the config or a person signed in.
+        if let Some(live) = live.clone() {
+            tokio::spawn(sluse_gate_core::platform::keep_checking(live));
+        }
 
         // The service's control channel (D-036): sign-ins from the host, on
         // stdin. Null in LOCAL, where it ends at once. Under the service its
@@ -337,8 +340,8 @@ fn run_front(router: axum::Router, claims: Arc<Claims>, core: Option<Arc<Core>>,
         // a stop is Ctrl+C.
         let stop_on_eof = std::env::var_os("SLUSE_STOP_ON_EOF").is_some();
         let control = async {
-            match &core {
-                Some(core) => sluse_gate_core::control::run(core.clone(), tokio::io::BufReader::new(tokio::io::stdin())).await,
+            match &live {
+                Some(live) => sluse_gate_core::control::run(live.clone(), tokio::io::BufReader::new(tokio::io::stdin())).await,
                 None => {
                     use tokio::io::AsyncReadExt;
                     let mut stdin = tokio::io::stdin();
@@ -346,27 +349,50 @@ fn run_front(router: axum::Router, claims: Arc<Claims>, core: Option<Arc<Core>>,
                     while matches!(stdin.read(&mut buf).await, Ok(n) if n > 0) {}
                 }
             }
-            if !(stop_on_eof || core.is_none()) {
+            if !(stop_on_eof || live.is_none()) {
                 std::future::pending::<()>().await;
             }
         };
-        let code = tokio::select! {
-            _ = tokio::signal::ctrl_c() => ExitCode::SUCCESS,
-            _ = control => ExitCode::SUCCESS,
-            r = serving => {
-                // Front has gone: the box has no Gate, and this process stops
-                // so the service sees it.
-                eprintln!("Gate Front stopped ({}); its log says why", child.try_wait().unwrap_or_else(|| match r {
-                    Ok(Err(e)) => e.to_string(),
-                    _ => "the channel closed".into(),
-                }));
-                ExitCode::from(1)
+        tokio::pin!(control);
+        let restart = live.as_ref().map(|l| l.restart_front.clone()).unwrap_or_default();
+        let code = loop {
+            let started = match front::binary().and_then(|exe| {
+                let log = front_log()?;
+                front::start(&exe, &[], log, local_service)
+            }) {
+                Ok(s) => s,
+                Err(e) => {
+                    eprintln!("Gate Front: {e}");
+                    break ExitCode::from(EX_CONFIG);
+                }
+            };
+            let mut child = started.child;
+            let serving = tokio::spawn(front::serve(started.io, router.clone()));
+            println!("Gate Front started; it binds the box's ports and asks here");
+            let code = tokio::select! {
+                _ = tokio::signal::ctrl_c() => Some(ExitCode::SUCCESS),
+                _ = &mut control => Some(ExitCode::SUCCESS),
+                // The platform's config changed the proxy (D-082).
+                _ = restart.notified() => None,
+                r = serving => {
+                    // Front has gone: the box has no Gate, and this process stops
+                    // so the service sees it.
+                    eprintln!("Gate Front stopped ({}); its log says why", child.try_wait().unwrap_or_else(|| match r {
+                        Ok(Err(e)) => e.to_string(),
+                        _ => "the channel closed".into(),
+                    }));
+                    Some(ExitCode::from(1))
+                }
+            };
+            child.kill();
+            match code {
+                Some(code) => break code,
+                None => println!("Gate Front stopped for the platform's config; starting it again"),
             }
         };
-        if let Some(core) = &core {
-            core.window.stop();
+        if let Some(live) = &live {
+            live.core().window.stop();
         }
-        child.kill();
         code
     });
     claims.refusals.finish();
@@ -455,7 +481,7 @@ fn proxy(loaded: &sluse_proto::Loaded) -> ExitCode {
     };
     // As LocalService on a device; LOCAL's has no SYSTEM to start it so.
     let local_service = loaded.config.environment != sluse_proto::Environment::Local;
-    run_front(front::routes(start, claims.clone()), claims, None, local_service)
+    run_front(front::routes(Arc::new(std::sync::RwLock::new(start)), claims.clone()), claims, None, local_service)
 }
 
 /// Enrolment for this open: the token's hash, from the service.

@@ -637,7 +637,7 @@ jobs:
         run: |
           $pkg = (Get-ChildItem dist -Directory | Where-Object Name -like 'sluse-*-x86_64-pc-windows-msvc').FullName
           $cfg = Join-Path $env:RUNNER_TEMP 'sluse-ci.json'
-          Set-Content -LiteralPath $cfg -Encoding ascii -Value '{"schemaVersion":3,"deployment":{"id":"ci-dep","name":"CI","revision":1},"sources":[{"name":"fixture","kind":{"type":"local-folder","address":{"root":"C:\\fixture"}},"scope":[],"sensitivity":2}],"volume":{"admissions":25,"windowSeconds":60}}'
+          Set-Content -LiteralPath $cfg -Encoding ascii -Value '{"schemaVersion":4,"deployment":{"id":"ci-dep","name":"CI","revision":1},"sources":[{"name":"fixture","kind":{"type":"local-folder","address":{"root":"C:\\fixture"}},"scope":[],"sensitivity":2}],"volume":{"admissions":25,"windowSeconds":60}}'
           & (Join-Path $pkg 'bin\sluse.exe') admin package --config $cfg --msi dist\Sluse.msi
           if ($LASTEXITCODE -ne 0) { throw "admin package exited $LASTEXITCODE" }
           $dir = Join-Path $env:RUNNER_TEMP 'sluse-ci.package'

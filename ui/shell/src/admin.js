@@ -182,7 +182,7 @@ function authored() {
   const dep = fileDeployment();
   const mb = (id) => { const v = num(id); return v == null ? undefined : v * 1048576; };
   const a = {
-    schemaVersion: 3,
+    schemaVersion: 4,
     deployment: { id: dep?.id ?? S.draftId, name: depName(), revision: (dep?.revision ?? 0) + 1 },
     entra: { tenantId: tenantId(), clientId: clientId() },
     sources: S.sources.map(({ name, kind, scope, sensitivity }) => ({ name, kind, scope, sensitivity })),
@@ -198,6 +198,7 @@ function authored() {
     box: { memoryGB: radio('mem'), homeGB: radio('disk'), copyOut: $('copy-out').checked },
     accounts: accountsFromForm(),
     vibe: vibeFromForm(),
+    platform: platformFromForm(),
   };
   if (!a.entra.tenantId || !a.entra.clientId) delete a.entra;
   return JSON.parse(JSON.stringify(a));
@@ -217,12 +218,18 @@ function vibeFromForm() {
   return v.models.length || v.provider ? v : undefined;
 }
 
+/** The Sluse Platform (D-081, D-082), from the Advanced step; absent when empty. */
+function platformFromForm() {
+  const url = $('plat-url').value.trim(), scope = $('plat-scope').value.trim();
+  return url || scope ? { url, scope } : undefined;
+}
+
 /** The choices, by step, to tell unsaved work and which steps it touched. */
 function snapshot() {
   return {
     Sources: JSON.stringify([depName(), S.sources.map(({ name, kind, scope, sensitivity }) => [name, kind, scope, sensitivity])]),
     Egress: JSON.stringify([[...S.bundles].sort(), $('own-hosts').value]),
-    Advanced: JSON.stringify(['v-files', 'v-mb', 'v-window', 'fetch-mb', 'egress-mb', 'acc-workspaces', 'acc-claude', 'vibe-models', 'vibe-p-name', 'vibe-p-base', 'vibe-p-models'].map((id) => $(id).value)
+    Advanced: JSON.stringify(['v-files', 'v-mb', 'v-window', 'fetch-mb', 'egress-mb', 'acc-workspaces', 'acc-claude', 'vibe-models', 'vibe-p-name', 'vibe-p-base', 'vibe-p-models', 'plat-url', 'plat-scope'].map((id) => $(id).value)
       .concat([radio('mem'), radio('disk'), $('copy-out').checked, $('egress-log').checked])),
   };
 }
@@ -580,7 +587,7 @@ function openError(e, path) {
   if (old) return { title: 'This configuration was saved by an older Sluse Admin.', text: `It is schema ${old[1]}. Build it again here and publish it.`, raw };
   const newer = /schemaVersion (\d+) is unknown; this build understands (\d+)/.exec(e);
   if (newer) return { title: 'This configuration is newer than this Sluse Admin.', text: `It is schema ${newer[1]}, and this Sluse Admin understands ${newer[2]}. Open it with a Sluse Admin of the same release or later.`, raw };
-  if (e.includes('does not match schema')) return { title: 'This file does not match schema 3.', text: 'A field is not what schema 3 expects. Fix the field named in the details, or open the copy you saved from Sluse Admin.', raw };
+  if (e.includes('does not match schema')) return { title: 'This file does not match schema 4.', text: 'A field is not what schema 4 expects. Fix the field named in the details, or open the copy you saved from Sluse Admin.', raw };
   if (/cannot be read|os error|denied/i.test(e)) return { title: 'Sluse Admin could not read the file.', text: 'Windows refused access to it. Copy the file somewhere you can read, then open the copy.', raw };
   const plain = refusal(e);
   return { title: plain.title, text: plain.text, raw };
@@ -603,6 +610,8 @@ function load(a, path) {
   $('vibe-p-name').value = a.vibe?.provider?.name ?? '';
   $('vibe-p-base').value = a.vibe?.provider?.apiBase ?? '';
   $('vibe-p-models').value = (a.vibe?.provider?.models ?? []).join(' ');
+  $('plat-url').value = a.platform?.url ?? '';
+  $('plat-scope').value = a.platform?.scope ?? '';
   // A SharePoint source from a file has no library id to browse by until its
   // site is found again (Q48).
   S.sources = (a.sources ?? []).map((s) => ({ ...s, scope: s.scope ?? [], mark: ['sharepoint', 'mcp'].includes(s.kind.type) ? 'from-file' : null }));
@@ -641,7 +650,7 @@ function startNew() {
   drawCards(6, 40);
   $('copy-out').checked = true; $('egress-log').checked = false; $('egress-mb').value = 50;
   $('acc-workspaces').value = ''; $('acc-claude').value = '';
-  for (const id of ['vibe-models', 'vibe-p-name', 'vibe-p-base', 'vibe-p-models']) $(id).value = '';
+  for (const id of ['vibe-models', 'vibe-p-name', 'vibe-p-base', 'vibe-p-models', 'plat-url', 'plat-scope']) $(id).value = '';
   buildBundles();
   drawSources(); drawAdvanced();
   setBaseline();
@@ -1623,7 +1632,7 @@ function drawAdvanced() {
   $('f-log').classList.toggle('field--invalid', zero);
   $('m-log').hidden = !zero;
 }
-for (const id of ['v-files', 'v-mb', 'v-window', 'fetch-mb', 'egress-mb', 'acc-workspaces', 'acc-claude', 'vibe-models', 'vibe-p-name', 'vibe-p-base', 'vibe-p-models']) $(id).oninput = () => { drawAdvanced(); changed(); };
+for (const id of ['v-files', 'v-mb', 'v-window', 'fetch-mb', 'egress-mb', 'acc-workspaces', 'acc-claude', 'vibe-models', 'vibe-p-name', 'vibe-p-base', 'vibe-p-models', 'plat-url', 'plat-scope']) $(id).oninput = () => { drawAdvanced(); changed(); };
 for (const id of ['copy-out', 'egress-log']) $(id).onchange = () => { drawAdvanced(); changed(); };
 
 // ---- Review -------------------------------------------------------------------------
@@ -1650,7 +1659,10 @@ function refusal(e) {
   if (/deployment\.id/.test(e)) return r("The deployment's id is not one the box accepts.", 'Open the saved configuration again, or start a new one.', 'start');
   if (/deployment\.revision/.test(e)) return r("The deployment's revision is not one the box accepts.", 'Open the saved configuration again, or start a new one.', 'start');
   if (/bundle catalog/.test(e)) return r('The bundle catalog could not be read, so the configuration cannot be written.', 'It ships inside Sluse Admin, so this is a damaged install. Repair or reinstall Sluse Admin.', 'egress', 'The bundle catalog could not be read');
-  if (/does not match schema/.test(e)) return r('This configuration does not match schema 3.', "A field is not what schema 3 expects; the box's own words below name it.", null);
+  if (/platform: url/.test(e)) return r("The Sluse Platform's address must start with https://.", 'Correct it at Advanced, or empty both platform fields.', 'advanced', "The platform's address");
+  if (/platform: scope/.test(e)) return r("The Sluse Platform's scope must be one scope, such as api://…/.default.", 'Correct it at Advanced, or empty both platform fields.', 'advanced', "The platform's scope");
+  if (/platform: it is called as the signed-in person/.test(e)) return { ...r("The Sluse Platform is called as the signed-in person, and this configuration does not name Sluse's app.", "Make or repair Sluse's app at Tenant, or empty the platform fields at Advanced.", 'tenant', 'Not named in this configuration'), open: true };
+  if (/does not match schema/.test(e)) return r('This configuration does not match schema 4.', "A field is not what schema 4 expects; the box's own words below name it.", null);
   return r('The box would refuse this configuration.', "The box's own words below say why.", null);
 }
 
@@ -1672,7 +1684,8 @@ async function runReview() {
 }
 
 const WARNING_STEP = { 'whole-source': 'sources', 'user-chosen': 'sources', 'mcp-server-trust': 'sources', uploads: 'egress', 'bundle-trimmed': 'egress', 'shared-wildcard': 'egress', 'sharepoint-host': 'egress',
-  'own-host': 'egress', 'microsoft-sign-in': 'egress', 'microsoft-sign-in-window': 'egress', 'box-memory': 'advanced', 'egress-log': 'advanced', 'no-byte-alert': 'advanced' };
+  'own-host': 'egress', 'microsoft-sign-in': 'egress', 'microsoft-sign-in-window': 'egress', 'box-memory': 'advanced', 'egress-log': 'advanced', 'no-byte-alert': 'advanced',
+  'vibe-provider-unreachable': 'advanced', 'vibe-models-offered': 'advanced', 'platform-replaces': 'advanced' };
 const noGroup = () => S.assigned.state === 'read' && !S.assigned.list.length;
 const knowCount = () => (S.review.draft?.warnings.length ?? 0) + (noGroup() ? 1 : 0);
 

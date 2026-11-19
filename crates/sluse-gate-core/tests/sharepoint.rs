@@ -66,7 +66,7 @@ async fn fx_sources(sources: Value) -> Fx {
 
     let dir = tempfile::tempdir().unwrap();
     let config = json!({
-        "schemaVersion": 3,
+        "schemaVersion": 4,
         "sources": sources,
         "volume": { "admissions": 25, "windowSeconds": 60 },
         "entra": entra_mock::entra_block()
@@ -607,7 +607,7 @@ async fn the_control_channel_reads_sign_ins_line_by_line() {
     let fx = fx().await;
     let line = serde_json::to_string(&fx.alice()).unwrap();
     let input = format!("not json\n{line}\n");
-    control::run(fx.core.clone(), input.as_bytes()).await;
+    control::run(sluse_gate_core::platform::Live::new(fx.core.clone(), None), input.as_bytes()).await;
     assert_eq!(fx.core.entra.as_ref().unwrap().user().unwrap().name, "alice@contoso.example");
 }
 

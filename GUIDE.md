@@ -122,10 +122,19 @@ check it against (`Get-FileHash Sluse.msi`); it is not signed yet.
    provider's (TensorX, say; its host under Egress, each person's own key).
    Without them Vibe offers only Mistral Medium 3.5. The box's user can
    change Vibe's settings, so this is what is offered, not a limit: limit
-   the models in Mistral's admin console.
+   the models in Mistral's admin console. **The Sluse Platform**, if you
+   have one: its address and its API's scope. Then each person's sources
+   and egress come from the platform when they sign in, and this file's are
+   not used; until the platform has answered once for a person, or a
+   configuration it sent them is kept on the PC, their box serves no
+   source. The platform is not released yet.
 6. **Review:** what the box would refuse, the warnings, what changed.
 7. **Publish:** pick `Sluse.msi`; save the configuration and publish it to
    Intune for a device group, or save a `.intunewin` to upload by hand.
+
+**From 0.4.0 the configuration is version 4.** A version 3 file is
+refused, with the reason that it must be published again: open it in Sluse Admin
+and publish, with nothing changed.
 
 **Keep the saved `.json`.** To change anything later, open it on the first
 screen and publish again: each publish is a new revision, and Intune
@@ -310,6 +319,8 @@ agent in that session; it cannot check that the agent used it.
 | 1801, 1802 | A tool server's list of tools could not be had |
 | 803 | Many files in a short time (the volume alert) |
 | 2000 | Text pasted into the box, or put on the PC's clipboard by the box: its size, hash and first 40 characters, and the Windows account |
+| 2100 | With a Sluse Platform: the configuration it sent for the person is in force (or one kept on the PC, the record says which), or it confirmed the one installed |
+| 2101, 2102 | With a Sluse Platform: a configuration it sent was refused (the record says why), or it could not be reached or did not take the records |
 
 A record of something done for the person names them by their Entra
 account once they have signed in. Some do not: a record from before the

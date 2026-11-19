@@ -422,7 +422,7 @@ fn config_with_write_paths(
 ) -> sluse_proto::Loaded {
     let authored = format!(
         r#"{{
-          "schemaVersion": 3,
+          "schemaVersion": 4,
           "sources": [{{
             "name": "fixture",
             "kind": {{ "type": "local-folder", "address": {{ "root": {root} }} }},

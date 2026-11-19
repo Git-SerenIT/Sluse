@@ -274,7 +274,7 @@ fn config_json(plan: &Plan, pin: &ContentHash) -> (String, String) {
     let url = json_string(&plan.url);
     let authored = format!(
         r#"{{
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "sources": [
     {{
       "name": "fixture",

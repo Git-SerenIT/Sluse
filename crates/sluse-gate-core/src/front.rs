@@ -201,13 +201,14 @@ impl Claims {
 }
 
 /// The parent's own routes for Front: its start, and its claims.
-pub fn routes(start: FrontStart, claims: std::sync::Arc<Claims>) -> Router {
+/// `start` is read at each start: a platform's config changes the proxy's
+/// (D-082), and Front is started again to take it.
+pub fn routes(start: std::sync::Arc<std::sync::RwLock<FrontStart>>, claims: std::sync::Arc<Claims>) -> Router {
     use axum::routing::{get, post};
-    let start = std::sync::Arc::new(start);
     Router::new()
         .route(route::START, get(move || {
-            let start = start.clone();
-            async move { axum::Json((*start).clone()) }
+            let start = start.read().unwrap_or_else(|p| p.into_inner()).clone();
+            async move { axum::Json(start) }
         }))
         .route(route::CLAIM, post(move |axum::Json(c): axum::Json<Claim>| {
             let claims = claims.clone();
@@ -219,11 +220,11 @@ pub fn routes(start: FrontStart, claims: std::sync::Arc<Claims>) -> Router {
 }
 
 /// Front's question for a host on `egress.window` (D-075), answered from
-/// the window Core holds against the config Core loaded itself.
-pub fn window_route(core: std::sync::Arc<crate::app::Core>) -> Router {
+/// the window Core holds against the config in force.
+pub fn window_route(live: std::sync::Arc<crate::platform::Live>) -> Router {
     use axum::routing::post;
     Router::new().route(route::WINDOW, post(move |axum::Json(a): axum::Json<sluse_proto::gate::WindowAsk>| {
-        let core = core.clone();
+        let core = live.core();
         async move {
             let egress = core.loaded.config.egress.clone().unwrap_or_default();
             axum::Json(sluse_proto::gate::WindowAnswer { open: core.window.ask(&egress, &a.host) })

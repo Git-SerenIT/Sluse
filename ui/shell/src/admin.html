@@ -360,6 +360,12 @@
     <label class="field"><span class="field__label">Its address</span><input class="input input--mono" type="text" id="vibe-p-base" placeholder="https://api.tensorx.ai/v1"><span class="field__hint">Its host goes under Egress, Your own hosts.</span></label>
     <label class="field"><span class="field__label">Its models</span><input class="input input--mono" type="text" id="vibe-p-models"><span class="field__hint">Model ids as the provider names them, separated by spaces or commas.</span></label>
   </section>
+  <section class="ad-sec" aria-labelledby="plat-t">
+    <div class="ad-sec__head"><h2 class="t-h3" id="plat-t">The Sluse Platform</h2></div>
+    <p class="ad-sec__lead">Only if your organisation runs the Sluse Platform. Each person's sources and egress then come from it when they sign in, replacing this configuration's. Empty, every box runs on this configuration alone.</p>
+    <label class="field"><span class="field__label">Its address</span><input class="input input--mono" type="text" id="plat-url" placeholder="https://sluse.contoso.com"><span class="field__hint">The platform's API, https.</span></label>
+    <label class="field"><span class="field__label">Its scope</span><input class="input input--mono" type="text" id="plat-scope" placeholder="api://00000000-0000-0000-0000-000000000000/.default"><span class="field__hint">The platform API's registration in Entra. Sluse asks for it as the signed-in person; no secret.</span></label>
+  </section>
   <section class="ad-sec" aria-labelledby="l-t">
     <div class="togglerow">
       <span class="srccard__kind"><i data-icon="journal"></i></span>

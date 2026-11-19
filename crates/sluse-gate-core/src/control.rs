@@ -24,10 +24,12 @@ use crate::app::Core;
 /// cannot collide with one.
 pub const HOST_SESSION: &str = "sess-host";
 
-/// Read sign-ins until the service closes the pipe.
-pub async fn run<R: AsyncBufRead + Unpin>(core: Arc<Core>, input: R) {
+/// Read sign-ins until the service closes the pipe. After each sign-in that
+/// held, Gate Core checks in with the platform, if the config names one.
+pub async fn run<R: AsyncBufRead + Unpin>(live: Arc<crate::platform::Live>, input: R) {
     let mut lines = input.lines();
     while let Ok(Some(line)) = lines.next_line().await {
+        let core = live.core();
         // A sign-in window the person opened (D-075), or clipboard text the
         // window carried (D-076). Tried first: their fields are their own, so
         // a sign-in never parses as either.
@@ -41,7 +43,9 @@ pub async fn run<R: AsyncBufRead + Unpin>(core: Arc<Core>, input: R) {
         }
         match serde_json::from_str::<HostSignIn>(&line) {
             Ok(s) => {
-                sign_in(&core, &s).await;
+                if sign_in(&core, &s).await.error.is_none() {
+                    crate::platform::check_in(&live).await;
+                }
             }
             // Not echoed: a line that does not parse may still hold a code.
             Err(e) => eprintln!("control: a line that is not a sign-in ({e})"),
@@ -101,7 +105,7 @@ pub async fn sign_in(core: &Core, s: &HostSignIn) -> HostSignInResult {
 /// raised: the admin's config names a folder this user cannot reach, and a
 /// person reading the Event Log should see it before the agent does.
 /// Filesystem roots are checked at Gate Core's start (`scope::compile`).
-async fn scope_roots(core: &Core, session: &SessionId) {
+pub(crate) async fn scope_roots(core: &Core, session: &SessionId) {
     let Some(entra) = core.entra.clone() else { return };
     for source in &core.compiled.sources {
         let Some(scopes) = &source.remote else { continue };

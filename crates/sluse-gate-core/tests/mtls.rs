@@ -121,7 +121,7 @@ fn config_json(
     };
     let authored = format!(
         r#"{{
-          "schemaVersion": 3,
+          "schemaVersion": 4,
           "sources": [{{
             "name": "fixture",
             "kind": {{ "type": "local-folder", "address": {{ "root": {root} }} }},

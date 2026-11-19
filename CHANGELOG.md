@@ -5,6 +5,41 @@ version's section as its notes and refuses a version without one. Each
 section says what changed for an administrator and for the person using
 Sluse, and what is still not proven.
 
+## 0.4.0
+
+v0.4: the box's side of the Sluse Platform. Without a platform in the
+configuration, Sluse works as before.
+
+**For the administrator**
+- **Publish your configuration again from Sluse Admin before installing
+  0.4.0.** The configuration's format is now version 4, and Sluse refuses
+  a version 3 file by name, saying to publish it again. Open the saved
+  `.json` in Sluse Admin and publish it: nothing in it has to change.
+- **A configuration can name a Sluse Platform** (Advanced, "The Sluse
+  Platform": its address and its API's scope). Each person then gets their
+  configuration from the platform when they sign in, put in force without
+  a second sign-in and checked again every hour. A configuration the
+  platform sends is checked like any other, and one that would not load, names
+  another Sluse registration, or names no platform, is refused and recorded; the one in
+  force stays. Sluse Admin warns that the platform replaces this file's
+  sources and egress.
+- **Until the platform has answered once for a person, their box serves no
+  source.** If the platform cannot be reached, the last configuration it
+  sent for that person, kept on the PC, is used; with none kept, the box
+  asks again every five minutes.
+- **The Sluse log's records also go to the platform**, after each check-in,
+  kept on the PC until it has stored them. The Event Log stays the record
+  on the PC. New in the Event Log: **2100** (the platform's configuration
+  in force, or confirmed), **2101** (one it sent was refused), **2102** (it
+  could not be reached, or did not take the records).
+- **Not run yet.** The platform itself is not built: all of this is tested
+  against a stand-in platform, not on a device.
+
+**For the person**
+- With a platform named, the box's sources arrive with the sign-in. Before
+  it, the console says "No sources yet: they come with your sign-in", and
+  the agent is told to ask you to sign in in the Sluse window.
+
 ## 0.3.3
 
 **For the administrator**

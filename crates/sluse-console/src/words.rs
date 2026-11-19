@@ -158,6 +158,7 @@ pub fn op_words(op: Op) -> &'static str {
         Op::Journal => "Read this record",
         Op::Call => "Called a tool",
         Op::Tools => "Listed the tools",
+        Op::Checkin => "Checked in with the platform",
     }
 }
 
@@ -173,6 +174,7 @@ pub fn reason_words(code: Option<&str>, outcome: Outcome) -> String {
         Some("HASH_MISMATCH") => "The file changed while it was being published",
         Some("SOURCE_UNAVAILABLE") => "The source did not answer",
         Some("SIGN_IN_REQUIRED") => "Sluse needed a sign-in it did not have",
+        Some("PLATFORM_PENDING") => "No sources yet: they come with your sign-in. If you are signed in, send the details to your IT department",
         Some("TOO_LARGE") => "Larger than Sluse lets into the box",
         Some("NOT_FOUND") => "Not there at the source",
         Some("GATE_UNREACHABLE") => "Sluse on your computer did not answer",

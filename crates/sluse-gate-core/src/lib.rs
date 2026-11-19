@@ -50,6 +50,7 @@ pub mod audit;
 pub mod http;
 pub mod identity;
 pub mod mcp;
+pub mod platform;
 pub mod preflight;
 pub mod remote;
 pub mod scope;

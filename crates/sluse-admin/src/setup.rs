@@ -741,7 +741,7 @@ mod tests {
     #[test]
     fn a_save_over_a_deployments_file_continues_it_and_a_new_file_is_new() {
         let text = |id: &str, rev: u32| {
-            format!(r#"{{"schemaVersion":3,"deployment":{{"id":"{id}","name":"Pilot","revision":{rev}}},"sources":[{{"name":"fixture","kind":{{"type":"local-folder","address":{{"root":"C:\\\\fixture"}}}},"scope":[],"sensitivity":2}}],"volume":{{"admissions":25,"windowSeconds":60}}}}"#)
+            format!(r#"{{"schemaVersion":4,"deployment":{{"id":"{id}","name":"Pilot","revision":{rev}}},"sources":[{{"name":"fixture","kind":{{"type":"local-folder","address":{{"root":"C:\\\\fixture"}}}},"scope":[],"sensitivity":2}}],"volume":{{"admissions":25,"windowSeconds":60}}}}"#)
         };
         let fresh = text("new-id", 1);
         // A new file, or one with no deployment: as it is.
@@ -763,7 +763,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let config = dir.path().join("sluse-ci.json");
         let msi = options("http://unused", &dir.path().join("x")).msi;
-        let text = r#"{"schemaVersion":3,"deployment":{"id":"ci-dep","name":"CI","revision":1},"sources":[{"name":"fixture","kind":{"type":"local-folder","address":{"root":"C:\\fixture"}},"scope":[],"sensitivity":2}],"volume":{"admissions":25,"windowSeconds":60}}"#;
+        let text = r#"{"schemaVersion":4,"deployment":{"id":"ci-dep","name":"CI","revision":1},"sources":[{"name":"fixture","kind":{"type":"local-folder","address":{"root":"C:\\fixture"}},"scope":[],"sensitivity":2}],"volume":{"admissions":25,"windowSeconds":60}}"#;
         let saved = save(&config, text, &msi).unwrap();
         assert_eq!(saved.package, dir.path().join("sluse-ci.package"));
         assert!(saved.intunewin.is_file() && saved.package.join(SCRIPT).is_file() && saved.package.join(MSI).is_file());
@@ -835,7 +835,7 @@ mod tests {
         let data = tempfile::tempdir().unwrap();
         let reg = format!("HKCU:\\Software\\SluseTest-{}", std::process::id());
         let products = format!("{reg}-products");
-        let config = |id: &str, rev: u32| format!(r#"{{"schemaVersion":3,"deployment":{{"id":"{id}","name":"{id} name","revision":{rev}}}}}"#);
+        let config = |id: &str, rev: u32| format!(r#"{{"schemaVersion":4,"deployment":{{"id":"{id}","name":"{id} name","revision":{rev}}}}}"#);
         let code = "{11111111-2222-3333-4444-555555555555}";
         let script = pkg.path().join(SCRIPT);
         std::fs::write(&script, INSTALL).unwrap();

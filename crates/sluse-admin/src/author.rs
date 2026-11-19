@@ -20,7 +20,7 @@ use crate::catalog::Catalog;
 pub struct Warning {
     /// Stable, for the UI to group by: `whole-source`, `uploads`,
     /// `shared-wildcard`, `own-host`, `bundle-trimmed`, `box-memory`,
-    /// `egress-log`, `no-byte-alert`.
+    /// `egress-log`, `no-byte-alert`, `platform-replaces`.
     pub code: &'static str,
     pub text: String,
     /// The hosts it is about, where a list would crowd the sentence: an
@@ -167,6 +167,16 @@ pub fn warnings(a: &Authored, catalog: &Catalog) -> Vec<Warning> {
             ));
         }
     }
+    // D-082: the platform's config replaces this one for each person.
+    if let Some(p) = &a.platform {
+        let unused = if a.sources.is_empty() { "" } else { " The sources listed here are not served." };
+        say("platform-replaces", format!(
+            "Each person's sources and egress come from the Sluse Platform at {} when they sign in, \
+             replacing this configuration's. Until the platform has answered once for a person, their box \
+             serves no source.{unused}",
+            p.url
+        ));
+    }
     if a.box_settings.memory_gb > 6 {
         say("box-memory", format!(
             "A box of {} GB needs a device with about {} GB or more; on a smaller one, Windows gets little.",
@@ -204,7 +214,7 @@ pub fn save(path: &Path, d: &Draft) -> Result<(), String> {
 pub fn diff(old: &Authored, new: &Authored) -> Vec<String> {
     let mut out = Vec::new();
     let (o, n) = (serde_json::to_value(old).unwrap_or_default(), serde_json::to_value(new).unwrap_or_default());
-    for key in ["deployment", "entra", "sources", "maxFetchBytes", "volume", "box", "accounts", "vibe"] {
+    for key in ["deployment", "entra", "sources", "maxFetchBytes", "volume", "box", "accounts", "vibe", "platform"] {
         if o.get(key) != n.get(key) {
             out.push(format!("{key} changed"));
         }
@@ -236,7 +246,7 @@ mod tests {
     fn base() -> serde_json::Value {
         let c = Catalog::shipped();
         json!({
-            "schemaVersion": 3,
+            "schemaVersion": 4,
             "deployment": { "id": "d1", "name": "Pilot", "revision": 1 },
             "entra": { "tenantId": "11111111-2222-3333-4444-555555555555", "clientId": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee" },
             "sources": [{ "name": "spo", "kind": { "type": "sharepoint", "address": { "siteUrl": "https://contoso.sharepoint.com/sites/t", "library": "Documents" } }, "scope": ["In-Scope"], "sensitivity": 2 }],
@@ -291,6 +301,20 @@ mod tests {
     }
 
     #[test]
+    fn a_platform_is_warned_about_and_its_change_listed() {
+        let c = Catalog::shipped();
+        let before = authored(base());
+        assert!(!author(&before, &c).unwrap().warnings.iter().any(|w| w.code == "platform-replaces"), "absent, no word of it");
+        let mut v = base();
+        v["platform"] = json!({ "url": "https://sluse.contoso.com", "scope": "api://5d2c4b1e-0000-4000-8000-000000000001/.default" });
+        let after = authored(v);
+        let w = author(&after, &c).unwrap().warnings;
+        let w = w.iter().find(|w| w.code == "platform-replaces").expect("warned");
+        assert!(w.text.contains("https://sluse.contoso.com") && w.text.contains("not served"), "{}", w.text);
+        assert!(diff(&before, &after).contains(&"platform changed".to_owned()));
+    }
+
+    #[test]
     fn the_microsoft_sign_in_window_is_warned_about_and_listed_apart() {
         let c = Catalog::shipped();
         let mut v = base();
@@ -309,7 +333,7 @@ mod tests {
     #[test]
     fn the_setup_pages_shape_is_what_the_engine_reads() {
         let page = json!({
-            "schemaVersion": 3,
+            "schemaVersion": 4,
             "deployment": { "id": "6f1c2a9e-0000-4000-8000-000000000000", "name": "Pilot", "revision": 1 },
             "entra": { "tenantId": "11111111-2222-3333-4444-555555555555", "clientId": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee" },
             "sources": [

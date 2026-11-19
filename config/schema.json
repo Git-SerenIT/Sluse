@@ -65,6 +65,17 @@
       "format": "uint64",
       "minimum": 0
     },
+    "platform": {
+      "description": "The Sluse Platform this deployment checks in with (D-081, D-082).\n**Absent: none**, and the box runs on this file alone, as it always\nhas. Present: each person's config comes from the platform when they\nsign in, and this file's sources are not served.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PlatformConfig"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "schemaVersion": {
       "description": "Checked before anything else, and refused if unknown. A file from a\nnewer platform must stop an older box rather than be half-understood.",
       "type": "integer",
@@ -270,6 +281,25 @@
       "enum": [
         "2025-11-25",
         "2026-07-28"
+      ]
+    },
+    "PlatformConfig": {
+      "description": "The Sluse Platform's API (D-081 point 5). Gate Core calls it as the\nsigned-in person, with a token for `scope` redeemed from their sign-in, so\nthere is no secret here. Nothing in the box calls it.",
+      "type": "object",
+      "properties": {
+        "scope": {
+          "description": "The delegated scope Sluse's app asks Entra for: the platform API's\nregistration, `api://<app>/.default` or `api://<app>/<scope>`.",
+          "type": "string"
+        },
+        "url": {
+          "description": "The API's base, `https://`. The calls are under it: `{url}/v1/checkin`.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "url",
+        "scope"
       ]
     },
     "SourceConfig": {

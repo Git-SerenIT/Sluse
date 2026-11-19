@@ -236,6 +236,20 @@ pub enum SluseError {
     #[error("artifact \"{name}\": the declared source \"{source_path}\" was not admitted in this session")]
     SourceNotAdmitted { name: String, source_path: String },
 
+    /// A config the Sluse Platform issued that Gate Core will not run
+    /// (D-082): it does not load (invariant 6), names another Sluse
+    /// registration, or its scope does not compile. The config in force
+    /// stays. Host-side only: recorded, never sent to the box.
+    #[error("the platform's config was refused: {detail}")]
+    ConfigRefused { detail: String },
+
+    /// The config names a platform and none of its configs is in force yet
+    /// (D-082): no one is signed in, or the platform has not answered and
+    /// nothing it issued for this person is kept on the computer. Fail
+    /// closed: no source is served. A fault, not a decision about the request.
+    #[error("no sources yet: {detail}")]
+    PlatformPending { detail: String },
+
     // ---- Client-side: raised in the guest, never received from the Gate --
     /// The Gate could not be reached at all.
     ///
@@ -297,6 +311,8 @@ impl SluseError {
             Self::SourceNotAdmitted { .. } => "SOURCE_NOT_ADMITTED",
             Self::GateUnreachable { .. } => "GATE_UNREACHABLE",
             Self::CertificatePinMismatch { .. } => "CERTIFICATE_PIN_MISMATCH",
+            Self::ConfigRefused { .. } => "CONFIG_REFUSED",
+            Self::PlatformPending { .. } => "PLATFORM_PENDING",
             Self::Internal { .. } => "INTERNAL",
         }
     }
@@ -325,7 +341,7 @@ impl SluseError {
 
             Self::UnknownSource { .. } | Self::NotFound { .. } => 404,
 
-            Self::NotAFile { .. } | Self::NotADirectory { .. } | Self::ArtifactExists { .. } => 409,
+            Self::NotAFile { .. } | Self::NotADirectory { .. } | Self::ArtifactExists { .. } | Self::ConfigRefused { .. } => 409,
 
             Self::TooLarge { .. } => 413,
             Self::HashMismatch { .. } | Self::SourceNotAdmitted { .. } => 422,
@@ -341,7 +357,7 @@ impl SluseError {
             // Raised inside the guest and never sent by the Gate. A status is
             // given anyway so the mapping is total and so these can share one
             // rendering path in the console.
-            Self::GateUnreachable { .. } | Self::CertificatePinMismatch { .. } => 503,
+            Self::GateUnreachable { .. } | Self::CertificatePinMismatch { .. } | Self::PlatformPending { .. } => 503,
 
             Self::Internal { .. } => 500,
         }
@@ -371,6 +387,7 @@ impl SluseError {
             self,
             Self::UnsupportedSourceKind { .. }
                 | Self::SourceUnavailable { .. }
+                | Self::PlatformPending { .. }
                 | Self::GateUnreachable { .. }
                 | Self::CertificatePinMismatch { .. }
                 | Self::Internal { .. }
@@ -440,6 +457,8 @@ mod tests {
             SluseError::SourceNotAdmitted { name: "summary.md".into(), source_path: "tender/x.md".into() },
             SluseError::GateUnreachable { detail: "connection refused".into() },
             SluseError::CertificatePinMismatch { expected: h, presented: h2 },
+            SluseError::ConfigRefused { detail: "schemaVersion 3".into() },
+            SluseError::PlatformPending { detail: "no one is signed in".into() },
             SluseError::Internal { message: "bug".into() },
         ]
     }

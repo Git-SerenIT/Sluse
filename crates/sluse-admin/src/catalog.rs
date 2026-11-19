@@ -111,7 +111,7 @@ mod tests {
         let all: Vec<String> = c.bundles.iter().flat_map(|b| b.hosts.clone()).collect();
         // Every host passes the box's own egress grammar.
         let cfg = sluse_proto::EgressConfig { allow: all.clone(), ..Default::default() };
-        let json = serde_json::json!({ "schemaVersion": 3, "sources": [{ "name": "s", "kind": { "type": "smb", "address": { "unc": "\\\\h\\s" } }, "sensitivity": 1 }],
+        let json = serde_json::json!({ "schemaVersion": 4, "sources": [{ "name": "s", "kind": { "type": "smb", "address": { "unc": "\\\\h\\s" } }, "sensitivity": 1 }],
                                        "volume": { "admissions": 1, "windowSeconds": 1 }, "egress": cfg });
         sluse_proto::config::load_authored(json.to_string().as_bytes()).expect("the catalog's hosts load");
         assert!(c.bundle("box-system").unwrap().locked);

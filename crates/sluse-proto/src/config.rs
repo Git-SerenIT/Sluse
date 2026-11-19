@@ -60,12 +60,12 @@ use std::path::{Path, PathBuf};
 
 /// The only schema version this build understands.
 ///
-/// **3 since D-038**, which split the file in two: the authored file the
-/// admin publishes, whose hash is the version, and the device's half the
-/// service writes beside it. A schema 2 file mixed the two, so every device
-/// cited its own version; it is refused by name
-/// ([`ConfigError::SupersededSchema`]), as D-019 refused schema 1.
-pub const SCHEMA_VERSION: u32 = 3;
+/// **4 since D-082**, which added the optional `platform` section. A schema 3
+/// file is refused by name ([`ConfigError::SupersededSchema`]) and published
+/// again from Sluse Admin, as schema 2 was when D-038 split the file in two:
+/// the authored file the admin publishes, whose hash is the version, and the
+/// device's half the service writes beside it.
+pub const SCHEMA_VERSION: u32 = 4;
 
 /// Default for `maxReadBytes`: 256 KiB.
 ///
@@ -151,6 +151,13 @@ pub struct Authored {
 
     #[serde(default, rename = "box")]
     pub box_settings: BoxSettings,
+
+    /// The Sluse Platform this deployment checks in with (D-081, D-082).
+    /// **Absent: none**, and the box runs on this file alone, as it always
+    /// has. Present: each person's config comes from the platform when they
+    /// sign in, and this file's sources are not served.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub platform: Option<PlatformConfig>,
 }
 
 /// The device's half: what the service writes for this device (D-038 point
@@ -265,6 +272,7 @@ pub struct Config {
     pub box_settings: BoxSettings,
     pub accounts: Option<AccountsConfig>,
     pub vibe: Option<VibeConfig>,
+    pub platform: Option<PlatformConfig>,
 }
 
 impl Config {
@@ -293,6 +301,7 @@ impl Config {
             accounts: a.accounts,
             vibe: a.vibe,
             box_settings: a.box_settings,
+            platform: a.platform,
         }
     }
 }
@@ -378,6 +387,19 @@ fn valid_egress_entry(e: &str) -> bool {
                 && l.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
         })
         && !labels.last().is_some_and(|l| l.bytes().all(|b| b.is_ascii_digit()))
+}
+
+/// The Sluse Platform's API (D-081 point 5). Gate Core calls it as the
+/// signed-in person, with a token for `scope` redeemed from their sign-in, so
+/// there is no secret here. Nothing in the box calls it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct PlatformConfig {
+    /// The API's base, `https://`. The calls are under it: `{url}/v1/checkin`.
+    pub url: String,
+    /// The delegated scope Sluse's app asks Entra for: the platform API's
+    /// registration, `api://<app>/.default` or `api://<app>/<scope>`.
+    pub scope: String,
 }
 
 /// Sluse's app registration in Entra. **No credential** (D-036): the Gate
@@ -786,6 +808,9 @@ pub enum ConfigError {
     ///   nothing left to say and is not accepted-and-ignored.
     /// - **2 (D-038):** the device's plumbing was in the admin's file, and the
     ///   Entra block carried a certificate D-036 removed.
+    /// - **3 (D-082):** before the `platform` section. A schema 3 file is a
+    ///   valid schema 4 file in substance; it is refused so an older box and a
+    ///   newer file never meet half-understood (jok, 2026-11-18).
     #[error("{}", superseded(*found))]
     SupersededSchema { found: u64 },
 
@@ -864,6 +889,7 @@ pub enum ConfigError {
 fn superseded(found: u64) -> String {
     match found {
         1 => format!("config is schemaVersion 1, which this build no longer accepts: `fetch` was removed and fetch is now always available. Delete the \"fetch\" field and set \"schemaVersion\": {SCHEMA_VERSION}"),
+        3 => format!("config is schemaVersion 3, which this build no longer accepts: schema {SCHEMA_VERSION} added the platform section. Publish the configuration again from Sluse Admin"),
         _ => format!("config is schemaVersion {found}, which this build no longer accepts: since schema {SCHEMA_VERSION} the admin's file holds only what the admin decides, and the device's half is written by the service. Publish the configuration again from Sluse Admin"),
     }
 }
@@ -969,7 +995,9 @@ fn validate(c: &Authored) -> Result<(), ConfigError> {
         return Err(ConfigError::ZeroMaxFetch);
     }
 
-    if c.sources.is_empty() {
+    // With a platform, this file only signs the person in, and the sources
+    // come from the platform (D-082); it may name none.
+    if c.sources.is_empty() && c.platform.is_none() {
         return Err(ConfigError::NoSources);
     }
     let mut seen = BTreeSet::new();
@@ -1026,6 +1054,19 @@ fn validate(c: &Authored) -> Result<(), ConfigError> {
         }
         if let Some(o) = a.claude_organisation.as_ref().filter(|o| !is_guid(o)) {
             return bad(format!("claudeOrganisation \"{o}\" is not a UUID"));
+        }
+    }
+    if let Some(p) = &c.platform {
+        let bad = |reason: String| Err(ConfigError::Invalid(format!("platform: {reason}")));
+        if !p.url.starts_with("https://") || p.url.len() <= "https://".len() || p.url.chars().any(|c| c.is_whitespace() || c.is_control()) {
+            return bad(format!("url \"{}\" must be an https:// URL", p.url));
+        }
+        if p.scope.is_empty() || p.scope.chars().any(char::is_whitespace) || p.scope == "offline_access" {
+            return bad(format!("scope \"{}\" must be one delegated scope, such as api://<app>/.default", p.scope));
+        }
+        // The platform is called as the signed-in person: no sign-in, no channel.
+        if c.entra.is_none() {
+            return bad("it is called as the signed-in person, which needs an \"entra\" block naming Sluse's registration".into());
         }
     }
     if let Some(v) = &c.vibe {
@@ -1274,7 +1315,7 @@ mod tests {
     /// [`split`] parts it into the two files.
     fn valid_json() -> serde_json::Value {
         serde_json::json!({
-            "schemaVersion": 3,
+            "schemaVersion": 4,
             "boxId": "box-local-01",
             "environment": "local",
             "sources": [{
@@ -1400,10 +1441,10 @@ mod tests {
     #[test]
     fn unknown_version_is_reported_before_unknown_fields() {
         let mut v = valid_json();
-        v["schemaVersion"] = serde_json::json!(4);
+        v["schemaVersion"] = serde_json::json!(5);
         v["somethingFromTheFuture"] = serde_json::json!(true);
         match load_value(v) {
-            Err(ConfigError::UnknownSchema { found: 4, expected: 3 }) => {}
+            Err(ConfigError::UnknownSchema { found: 5, expected: 4 }) => {}
             other => panic!("expected UnknownSchema, got {other:?}"),
         }
     }
@@ -1420,7 +1461,7 @@ mod tests {
             Err(e @ ConfigError::SupersededSchema { found: 1 }) => {
                 let said = e.to_string();
                 assert!(said.contains("fetch"), "names the field that went: {said}");
-                assert!(said.contains("schemaVersion\": 3"), "says what to set: {said}");
+                assert!(said.contains("schemaVersion\": 4"), "says what to set: {said}");
             }
             other => panic!("expected SupersededSchema, got {other:?}"),
         }
@@ -1438,6 +1479,62 @@ mod tests {
             }
             other => panic!("expected SupersededSchema, got {other:?}"),
         }
+    }
+
+    /// D-082: a schema 3 file, valid in every field, is refused by name and
+    /// sent back to Sluse Admin.
+    #[test]
+    fn a_schema_3_config_is_refused_by_name() {
+        let mut v = valid_json();
+        v["schemaVersion"] = serde_json::json!(3);
+        match load_value(v) {
+            Err(e @ ConfigError::SupersededSchema { found: 3 }) => {
+                let said = e.to_string();
+                assert!(said.contains("platform") && said.contains("Sluse Admin"), "{said}");
+            }
+            other => panic!("expected SupersededSchema, got {other:?}"),
+        }
+    }
+
+    /// D-081 point 5: absent, the box runs on its own file as before;
+    /// present, it needs a sign-in to call with, and may name no sources.
+    #[test]
+    fn the_platform_is_optional_and_checked_when_named() {
+        assert!(load_value(valid_json()).unwrap().config.platform.is_none(), "absent is none");
+
+        let with = |p: serde_json::Value| {
+            let mut v = valid_json();
+            v["entra"] = entra_json();
+            v["platform"] = p;
+            v
+        };
+        let ok = json_platform("https://sluse.contoso.com", "api://5d2c4b1e-0000-4000-8000-000000000001/.default");
+        let c = load_value(with(ok.clone())).expect("loads").config;
+        assert_eq!(c.platform.unwrap().url, "https://sluse.contoso.com");
+
+        let mut none = with(ok.clone());
+        none["sources"] = serde_json::json!([]);
+        assert!(load_value(none).is_ok(), "the platform names the sources");
+
+        let mut no_entra = with(ok);
+        no_entra.as_object_mut().unwrap().remove("entra");
+        assert!(matches!(load_value(no_entra), Err(ConfigError::Invalid(m)) if m.contains("entra")));
+
+        for p in [
+            json_platform("http://sluse.contoso.com", "api://x/.default"),
+            json_platform("https://", "api://x/.default"),
+            json_platform("https://a b", "api://x/.default"),
+            json_platform("https://sluse.contoso.com", ""),
+            json_platform("https://sluse.contoso.com", "api://x/a api://x/b"),
+            json_platform("https://sluse.contoso.com", "offline_access"),
+            serde_json::json!({ "url": "https://sluse.contoso.com", "scope": "api://x/.default", "secret": "s" }),
+        ] {
+            assert!(matches!(load_value(with(p.clone())), Err(ConfigError::Invalid(_))), "{p} is refused");
+        }
+    }
+
+    fn json_platform(url: &str, scope: &str) -> serde_json::Value {
+        serde_json::json!({ "url": url, "scope": scope })
     }
 
     #[test]

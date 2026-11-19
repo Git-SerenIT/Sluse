@@ -198,6 +198,8 @@ pub fn event_id(op: sluse_proto::Op, outcome: sluse_proto::Outcome) -> u32 {
         Journal => 16,
         Call => 17,
         Tools => 18,
+        // 19 is the sign-in window's, 20 the clipboard's.
+        Checkin => 21,
     };
     let outcome = match outcome {
         Admitted => 0,
