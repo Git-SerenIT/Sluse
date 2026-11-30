@@ -129,7 +129,6 @@ const S = {
   visited: new Set(['start']),
   who: null, // { tenant, account, tenantName }
   expiredAt: null,
-  picked: false, // the next sign-in opens Microsoft's account picker (Q82)
   signing: null, // { since, pick, window }
   startError: null,
   roles: null, rolesError: null,
@@ -389,10 +388,9 @@ async function readName() {
 function sawError(e) { if (expired(e) && S.who && !S.expiredAt) { S.expiredAt = new Date(); drawTop(); } }
 
 // ---- Start ------------------------------------------------------------------------
-async function signIn(pick = false) {
+async function signIn() {
   if (S.signing) return;
-  if (pick) { S.picked = true; await invoke('admin_pick_account'); }
-  S.signing = { since: Date.now(), pick: S.picked, window: false };
+  S.signing = { since: Date.now() };
   S.startError = null;
   go('start');
   try {
@@ -465,7 +463,7 @@ function drawStart() {
     mismatch() ? banner('problem', `You signed in to ${S.who.tenantName ?? `tenant ${S.who.tenant.slice(0, 8)}…`}, but the opened configuration is for another tenant.`,
       ['A configuration belongs to one tenant, and Sluse Admin never writes another tenant\'s id into it. ', dep?.name || base(S.file.path), ' is for tenant ', mono(`${tenantId().slice(0, 8)}…`),
         `: sign in to that tenant to keep working on it, or start a new configuration for ${S.who.tenantName ?? 'this tenant'}.`],
-      { actions: [btn("Sign in to the file's tenant", () => signIn(true), { cls: 'btn--sm btn--primary', ico: 'sign-in' }), el('button', { class: 'btn btn--sm', type: 'button', 'data-act': 'new-file' }, 'Start a new configuration…')],
+      { actions: [btn("Sign in to the file's tenant", signIn, { cls: 'btn--sm btn--primary', ico: 'sign-in' }), el('button', { class: 'btn btn--sm', type: 'button', 'data-act': 'new-file' }, 'Start a new configuration…')],
         more: el('details', { class: 'disclosure' }, el('summary', {}, 'Tenant ids'), el('div', { class: 'disclosure__body t-small' },
           el('p', {}, 'Signed in: ', mono(S.who.tenant), S.who.tenantName ? ` (${S.who.tenantName})` : ''), el('p', {}, 'The configuration: ', mono(tenantId()), ' (the file holds no name)'))) }) : null);
 
@@ -501,13 +499,10 @@ function drawStart() {
 function drawSigning() {
   const g = S.signing;
   const step = (st, text, time, sub) => el('li', { class: 'step', 'data-step': st }, el('span', { class: 'step__text' }, text), time ? el('span', { class: 'step__time' }, time) : null, sub ? el('span', { class: 'step__sub' }, sub) : null);
-  const finish = g.pick ? 'Pick an account, or Use another account. Then MFA and the consent page. The window closes by itself.' : 'Finish there: account, MFA, then the consent page. The window closes by itself.';
   fill($('signin-steps'),
-    g.pick ? [step('done', 'No quiet try: you asked to sign in as someone else'), step('current', "Microsoft's sign-in window is open at its account picker", clock(g.since), finish)]
-      : g.window ? [step('done', 'No quiet sign-in: Microsoft wants you to choose or confirm'), step('current', "Microsoft's sign-in window is open", clock(g.window), finish)]
-        : [step('current', 'Trying your Windows sign-in, without a window', clock(g.since)), step('next', "Microsoft's sign-in window, if it is needed")],
+    step('current', "Microsoft's sign-in window is open at its account picker", clock(g.since), 'Pick the account to set Sluse up with, or Use another account. Then MFA and the consent page. The window closes by itself.'),
     step('next', 'Reading your roles'));
-  fill($('signin-meta'), g.pick || g.window ? "Microsoft's window waits up to 10 minutes. Close it to stop." : "The quiet try gives up after 30 seconds and opens Microsoft's window.");
+  fill($('signin-meta'), "Microsoft's window waits up to 10 minutes. Close it to stop.");
   $('signin-clock').textContent = clock(g.since);
 }
 
@@ -538,7 +533,7 @@ function drawOpened(box, dep) {
       el('div', { class: 'card__foot' }, el('span', { class: 't-small t-muted' }, 'From ', mono(S.file.path)))),
     S.who ? null : note('info', 'You are not signed in. That is enough to change the scopes and settings you have and to save. Sign in to browse for new sources or to publish straight to Intune.'),
     el('div', { class: 'btn-row' }, el('button', { class: 'btn btn--primary', type: 'button', 'data-go': 'sources' }, 'Go to Sources', icon('chevron-right')),
-      S.who ? null : btn('Sign in to this tenant', () => signIn(false), { ico: 'sign-in' })));
+      S.who ? null : btn('Sign in to this tenant', signIn, { ico: 'sign-in' })));
 }
 
 // ---- Opening a file, starting new -------------------------------------------------
@@ -568,7 +563,7 @@ async function openFile() {
     if (S.who && t && t !== S.who.tenant) {
       S.fileError = { title: 'This configuration is for another tenant.', text: [mono(base(path)), ' is for tenant ', mono(`${t.slice(0, 8)}…`), `, and you are signed in to ${S.who.tenantName ?? 'another tenant'}. Sign in to that tenant to change it, or open one of ${S.who.tenantName ? `${S.who.tenantName}'s` : 'this tenant\'s'} configurations.`],
         raw: `Opening: ${path}: this configuration is tenant ${t}'s, and you are signed in to ${S.who.tenant}`,
-        actions: [btn('Sign in as someone else', () => signIn(true), { cls: 'btn--sm', ico: 'sign-in' })] };
+        actions: [btn('Sign in as someone else', signIn, { cls: 'btn--sm', ico: 'sign-in' })] };
     } else {
       load(a, path);
     }
@@ -930,7 +925,7 @@ function appProblem(e) {
     return banner('problem', 'Two app registrations are named "Sluse Gate".', "Sluse finds its app by that name, so it cannot tell which one is Sluse's, and changed neither. Remove or rename the one that is not Sluse's in App registrations, then run this again.",
       { raw, more: el('div', { class: 'stack', style: '--stack-gap: var(--space-1)' }, ids.map((id, i) => chip(id, `Copy application id ${i + 1}`))) });
   }
-  if (expired(e)) return banner('warning', 'Your sign-in has expired.', "Sign in again, then make or repair Sluse's app.", { raw, actions: [btn('Sign in again', () => signIn(false), { cls: 'btn--sm btn--primary', ico: 'sign-in' })] });
+  if (expired(e)) return banner('warning', 'Your sign-in has expired.', "Sign in again, then make or repair Sluse's app.", { raw, actions: [btn('Sign in again', signIn, { cls: 'btn--sm btn--primary', ico: 'sign-in' })] });
   if (/: 403\b/.test(e)) return banner('problem', 'Entra refused to make or change the app registration.', 'This needs an Application Administrator, a Cloud Application Administrator or a Global Administrator. Ask someone with one of those roles to run this step; the other steps work without it.', { raw });
   if (/no delegated scope/.test(e)) return banner('problem', "Microsoft Graph does not offer a permission Sluse's app needs.", 'Nothing was changed. This is not expected; copy the details and tell us what happened.', { raw });
   return banner('problem', "Sluse's app could not be made or repaired.", 'Run this again; if it repeats, copy the details and tell us what happened.', { raw });
@@ -960,7 +955,7 @@ function drawConsent() {
     c.state === 'waiting' ? el('p', { class: 't-small t-muted' }, 'On another step, checking pauses. It checks once more when you come back to Tenant.') : null,
     c.state === 'error' ? (expired(c.error)
       ? banner('warning', 'Checking stopped: your sign-in has expired.', 'Sign in again to check consent. Consent granted in the portal stays granted either way.',
-        { raw: c.error, actions: [btn('Sign in again', () => signIn(false), { cls: 'btn--sm btn--primary', ico: 'sign-in' })] })
+        { raw: c.error, actions: [btn('Sign in again', signIn, { cls: 'btn--sm btn--primary', ico: 'sign-in' })] })
       : banner('warning', 'Checking stopped: Entra did not answer the consent check.', 'Consent granted in the portal stays granted either way. Check again when you are ready.',
         { raw: c.error, actions: [btn('Check again', () => { S.consent.state = 'waiting'; checkConsent(false); }, { cls: 'btn--sm', ico: 'refresh' })] })) : null);
 }
@@ -2143,7 +2138,7 @@ async function signOut() {
     actions: [['cancel', 'Cancel'], ['ok', 'Sign out', 'btn--primary']] });
   if (answer !== 'ok') return;
   await invoke('admin_sign_out');
-  S.who = null; S.expiredAt = null; S.picked = true; S.roles = null;
+  S.who = null; S.expiredAt = null; S.roles = null;
   S.app = { state: 'none' }; stopConsent(); S.consent = { state: 'idle' }; S.assigned = { state: 'before', list: [] };
   toast(`Signed out of ${t}. Your choices are kept.`);
   draw();
@@ -2171,8 +2166,8 @@ document.addEventListener('click', async (e) => {
   }
   for (const m of document.querySelectorAll('details.menu[open]')) m.open = false;
   switch (t.dataset.act) {
-    case 'sign-in': return signIn(S.picked);
-    case 'sign-in-other': return signIn(true);
+    case 'sign-in': return signIn();
+    case 'sign-in-other': return signIn();
     case 'sign-out': return signOut();
     case 'open-file': return openFile();
     case 'new-file': if (await loseChanges('new')) { startNew(); go('start'); toast('Every step is back to its defaults.'); } return;
@@ -2194,7 +2189,6 @@ $('assigned-again').onclick = readAssigned;
 $('people-find').onclick = findPeople;
 $('pick-msi').onclick = pickMsi;
 $('save').onclick = save;
-listen('signin-window', (e) => { if (S.signing && e.payload && !S.signing.window) { S.signing.window = Date.now(); drawStart(); } });
 
 // The clocks count by themselves.
 setInterval(() => {

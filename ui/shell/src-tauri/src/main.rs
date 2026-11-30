@@ -165,7 +165,8 @@ fn sign_in(_: &tauri::AppHandle, _: &sluse_proto::SignInView, _: bool, _: bool) 
 }
 
 /// Sluse Admin's sign-in: the same window, its own request (D-037); `pick`
-/// after a sign-out, so another account can sign in.
+/// for Microsoft's account picker, which Sluse Admin's own sign-in always
+/// asks for (jok, 2026-11-30).
 #[cfg(windows)]
 fn sign_in_code(
     app: &tauri::AppHandle,
@@ -626,7 +627,6 @@ fn main() {
             admin::admin_publish,
             admin::admin_whoami,
             admin::admin_sign_out,
-            admin::admin_pick_account,
             admin::admin_assigned,
             admin::admin_unassign,
             admin::admin_package,

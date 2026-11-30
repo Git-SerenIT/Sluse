@@ -5,6 +5,17 @@ version's section as its notes and refuses a version without one. Each
 section says what changed for an administrator and for the person using
 Sluse, and what is still not proven.
 
+## 0.4.2
+
+**For the administrator**
+- **Sluse Admin always asks which account to sign in with.** It opens
+  Microsoft's account picker at every sign-in instead of signing in as
+  your Windows account, so an admin account kept apart from the everyday
+  one can be picked. With PIM, it is one click more.
+- The box still signs in as the account signed in to Windows, without
+  asking; GUIDE says how to keep an account out of Sluse altogether.
+- **Not run yet** on a device.
+
 ## 0.4.1
 
 Security updates to two libraries; nothing else changes.

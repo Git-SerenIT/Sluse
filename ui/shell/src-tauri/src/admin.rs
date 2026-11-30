@@ -27,9 +27,6 @@ pub struct Admin {
     registered: std::sync::Mutex<Option<sluse_admin::setup::Registered>>,
     /// The account signed in, for "you cannot open its site as …".
     account: std::sync::Mutex<String>,
-    /// Signed out in this window: the next sign-in offers Microsoft's
-    /// account picker instead of signing the same account in again.
-    picked: AtomicBool,
     /// Set by closing during a publish (Q81).
     stop: AtomicBool,
 }
@@ -53,17 +50,18 @@ impl Admin {
     }
 }
 
-/// Sign in as the tenant's admin, as Graph Command Line Tools: the tenant
+/// Sign in as the tenant's admin, as Graph Command Line Tools, always at
+/// Microsoft's account picker: many organisations keep admin accounts apart
+/// from everyday ones (jok, 2026-11-30). Then the tenant
 /// id from the token, the account, and the organisation's name when Graph
 /// gives it (Q43, Q80). A tenant that blocks that app uses the CLI's
 /// `--client-id`.
 #[tauri::command]
 pub async fn admin_sign_in(app: tauri::AppHandle, admin: State<'_, Admin>) -> Result<Value, String> {
     let (req, view) = sluse_admin::signin::request(LOGIN, sluse_admin::setup::GRAPH_CLI_CLIENT)?;
-    let pick = admin.picked.load(Ordering::Relaxed);
     let code = {
         let (req, view) = (req.clone(), view.clone());
-        tauri::async_runtime::spawn_blocking(move || crate::sign_in_code(&app, &req, &view, pick))
+        tauri::async_runtime::spawn_blocking(move || crate::sign_in_code(&app, &req, &view, true))
             .await
             .map_err(|e| e.to_string())??
     };
@@ -83,21 +81,13 @@ pub async fn admin_whoami(admin: State<'_, Admin>) -> Result<Value, String> {
 }
 
 /// Drop the token, and the sign-in's profile with it (Q82): the profile at
-/// the next start, while its browser holds it open; until then each sign-in
-/// opens Microsoft's account picker.
+/// the next start, while its browser holds it open.
 #[tauri::command]
 pub fn admin_sign_out(admin: State<'_, Admin>) {
     *admin.token.lock().unwrap_or_else(|p| p.into_inner()) = None;
     *admin.registered.lock().unwrap_or_else(|p| p.into_inner()) = None;
-    admin.picked.store(true, Ordering::Relaxed);
     #[cfg(windows)]
     crate::signin::clear_profile();
-}
-
-/// "Sign in as someone else" (Q82): no quiet try, Microsoft's account picker.
-#[tauri::command]
-pub fn admin_pick_account(admin: State<'_, Admin>) {
-    admin.picked.store(true, Ordering::Relaxed);
 }
 
 /// What the account may do, and who else is needed for the rest.

@@ -87,8 +87,8 @@ pub fn sign_in(app: &AppHandle, view: &SignInView, may_ask: bool, steps: bool) -
 
 /// The code for `req`: silently first, then with the window shown when
 /// `may_ask`. Sluse Admin's sign-in uses this too, with its own request and
-/// `admin` set: its own title, and when `Some(true)`, after a sign-out, no
-/// silent try and Microsoft's account picker, so another account can sign in.
+/// `admin` set: its own title, and when `Some(true)` no silent try and
+/// Microsoft's account picker, so the admin chooses the account.
 pub fn catch_code(
     app: &AppHandle,
     req: &SignInRequest,

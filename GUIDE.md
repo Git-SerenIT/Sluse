@@ -95,7 +95,9 @@ All of it in **Sluse Admin**, on the admin's own PC (install
 `Sluse.msi` is on the repository's Releases page, with a `SHA256SUMS` to
 check it against (`Get-FileHash Sluse.msi`); it is not signed yet.
 
-1. **Sign in** as the tenant's admin. Microsoft's consent page asks
+1. **Sign in** as the tenant's admin. Sluse Admin always opens
+   Microsoft's account picker: if you keep an admin account apart from your
+   everyday one, pick it there. Microsoft's consent page asks
    for what setup does as you. **Leave "Consent on behalf of your
    organization" unticked**: ticked, it grants those permissions to
    Microsoft's tool for everyone in the tenant.
@@ -415,6 +417,12 @@ box off it may not.
   holds a key. This is the control, not a fault: **to keep a document out
   of an agent, encrypt it.** It is measured on Word files; a
   password-protected PDF or zip, and old `.doc`/`.xls`, are not recognised.
+- **The box signs in as the account signed in to Windows**, without
+  asking: Sluse offers no choice of account, so an everyday account stays
+  the one the box reads as. Only where that silent sign-in fails does
+  Microsoft's window open, and another account can be typed there; to keep
+  an account (an admin account, say) out of Sluse altogether, block it
+  from Sluse's app with Conditional Access.
 - **Windows and Sluse must be signed in as the same person.** Sources read
   as the Windows logon (SMB, Sluse Inputs) and publishing are refused when
   the Sluse sign-in is another account; SharePoint and OneDrive go on
