@@ -473,8 +473,9 @@ impl Service {
                     // Already open: no steps, the same screen at once.
                     Ok(Some(_)) if running => return vec![],
                     // A box that exists waits only for a build under way, and
-                    // one on an older base is reset onto the current first.
-                    Ok(Some(r)) if self.update_for(&r) => [vec![step(Phase::Reset)], self.base_plan(true), vec![remake]].concat(),
+                    // one on an older base is reset onto the current first;
+                    // with no base on the device, one is built for it.
+                    Ok(Some(r)) if self.update_for(&r) => [vec![step(Phase::Reset)], self.base_plan(self.current_base().is_some()), vec![remake]].concat(),
                     Ok(Some(_)) => self.base_plan(true),
                     _ => [self.base_plan(false), vec![step(Phase::Make)]].concat(),
                 };
@@ -582,9 +583,18 @@ impl Service {
                 // files kept: its system's endpoint may not read the config
                 // the new package brought (L1, 2026-10-30: 0.1.15's `vibe`
                 // refused at enrolment, the window never connected). jok,
-                // 2026-10-30. A running box keeps the offer to reset.
-                let rec = if self.update_for(&rec) && self.hyperv.state(&rec.vm) == Ok(BoxState::Off) {
-                    self.log_device("open", &format!("{}: on an older base; reset onto the current one, files kept", rec.vm));
+                // 2026-10-30. A running box keeps the offer to reset. A box
+                // Sluse made whose VM is gone (a reset whose build failed) is
+                // made again the same way, not sent to the guest checks to be
+                // told the computer is not ready, a page that offers no reset
+                // (L1, 2026-11-30).
+                let state = self.hyperv.state(&rec.vm);
+                let gone_vm = rec.base.is_some() && state == Ok(BoxState::None);
+                // ponytail: the open's plan does not ask Hyper-V, so a gone VM's
+                // reset steps arrive unplanned; ask there too if the list must be exact.
+                let rec = if gone_vm || (self.update_for(&rec) && state == Ok(BoxState::Off)) {
+                    let why = if gone_vm { "its VM is gone" } else { "on an older base" };
+                    self.log_device("open", &format!("{}: {why}; reset onto the current base, files kept", rec.vm));
                     match self.reset(caller, sid, false, send) {
                         PipeEvent::Closed => match boxes::load(&self.root, sid) {
                             Ok(Some(r)) => r,
@@ -1353,10 +1363,15 @@ impl Service {
     /// Whether the device has a newer base than this box's. An adopted box
     /// names no base and is never offered one.
     fn update_for(&self, rec: &boxes::BoxRecord) -> bool {
-        match (&rec.base, self.current_base()) {
-            (Some(mine), Some(current)) => *mine != current.name,
-            _ => false,
+        let Some(mine) = &rec.base else { return false };
+        // The base it stands on is gone (`images\` deleted by hand): its
+        // system disk cannot start, so it is remade, files kept, on a base
+        // built again (L1, 2026-11-30: "the chain of virtual hard disks is
+        // broken").
+        if !self.root.join("images").join(mine).is_file() {
+            return true;
         }
+        self.current_base().is_some_and(|current| *mine != current.name)
     }
 
     fn build_problem(&self) -> Option<String> {
@@ -2187,6 +2202,11 @@ mod tests {
         assert_eq!(phases(s.plan(SID, &PipeRequest::Wipe { sid: None })), [Wipe, Download, Convert, Install, Make]);
         assert_eq!(s.plan(SID, &PipeRequest::Reset { sid: None }).last().unwrap().step, "Making the box again");
         boxes::save(d.path(), SID, &boxes::BoxRecord { vm: "sluse-box".into(), address: Ipv4Addr::LOCALHOST, base: Some("base-1.vhdx".into()), named: None }).unwrap();
+        // A box whose base is gone (`images\` deleted): reset, the base built
+        // again, the box made on it (L1, 2026-11-30).
+        assert_eq!(phases(s.plan(SID, &open)), [Reset, Download, Convert, Install, Make, Check, Start, Gate, Wait]);
+        std::fs::create_dir_all(d.path().join("images")).unwrap();
+        std::fs::write(d.path().join("images").join("base-1.vhdx"), b"").unwrap();
         // A box that exists: the open's own steps, unless a build is under way,
         // which it joins where the build is.
         assert_eq!(phases(s.plan(SID, &open)), [Check, Start, Gate, Wait]);
@@ -2366,7 +2386,9 @@ mod tests {
         let images = d.path().join("images");
         std::fs::create_dir_all(&images).unwrap();
         let rec = |base: Option<&str>| boxes::BoxRecord { vm: "v".into(), address: BOX_ADDRESS, base: base.map(Into::into), named: None };
-        assert!(!s.update_for(&rec(Some("base-1.vhdx"))), "no current base at all");
+        assert!(s.update_for(&rec(Some("base-1.vhdx"))), "its own base gone: remade");
+        std::fs::write(images.join("base-1.vhdx"), b"").unwrap();
+        assert!(!s.update_for(&rec(Some("base-1.vhdx"))), "its base there, no current one recorded");
         std::fs::write(images.join("base-2.vhdx"), b"").unwrap();
         std::fs::write(images.join("base.json"), br#"{"name":"base-2.vhdx","bundle":"x","built":"2026-09-29T00:00:00Z"}"#).unwrap();
         assert!(s.update_for(&rec(Some("base-1.vhdx"))));

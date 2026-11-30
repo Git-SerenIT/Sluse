@@ -93,7 +93,12 @@ it cannot see that.
 All of it in **Sluse Admin**, on the admin's own PC (install
 `Sluse.msi` and tick "Sluse Admin"). It never needs to run on a user's PC.
 `Sluse.msi` is on the repository's Releases page, with a `SHA256SUMS` to
-check it against (`Get-FileHash Sluse.msi`); it is not signed yet.
+check it against (`Get-FileHash Sluse.msi`). From 0.4.1 the MSI and the
+five programs in it are signed by **SerenIT ApS** (Microsoft's Artifact
+Signing, timestamped); the MSI's Properties, Digital Signatures, shows it.
+The certificate is new, so SmartScreen may still say "Windows protected
+your PC" on a downloaded MSI until it has a reputation; More info names
+SerenIT ApS as the publisher. Intune's install is not affected.
 
 1. **Sign in** as the tenant's admin. Sluse Admin always opens
    Microsoft's account picker: if you keep an admin account apart from your

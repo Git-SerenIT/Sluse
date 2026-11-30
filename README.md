@@ -100,7 +100,8 @@ Claude Code, Claude Desktop, ChatGPT and Codex end to end, Claude Code and
 Codex refusing an account outside the organisation; a tool server called as
 the person, only the tools the admin ticked; Sluse Admin reading whether the
 AI providers' Microsoft 365 connectors are open in the tenant; Mistral Vibe
-with models from the configuration; the clipboard's records.
+with models from the configuration; the clipboard's records; the MSI and
+its programs signed by SerenIT ApS (from 0.4.1), installed through Intune.
 
 Built, not yet run on a device: the Sluse log accepting writes from SYSTEM
 only, App Control on Sluse Artifacts, the check that the Windows user and
@@ -116,8 +117,7 @@ and then it moves to Status.
 - **0.3:** the box's console drawn by Sluse's own program instead of a
   browser, so a browser update cannot take the box's screen away, and the
   console's local port, which any program in the box could call, goes.
-- **0.4:** code signing, built and waiting on the certificate's identity
-  check. And the box's side of a Sluse Platform, **built in 0.4.0, not run
+- **0.4:** the box's side of a Sluse Platform, **built in 0.4.0, not run
   yet**: a paid platform for running Sluse at scale (a configuration per
   team, the records in one place) is being built, and the box talks to it
   over a public contract (`/v1/`, in `sluse-proto`) as the signed-in

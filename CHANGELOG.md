@@ -5,6 +5,21 @@ version's section as its notes and refuses a version without one. Each
 section says what changed for an administrator and for the person using
 Sluse, and what is still not proven.
 
+## 0.4.3
+
+**For the person**
+- **A box whose system image was deleted is rebuilt when it opens.** With
+  `C:\ProgramData\Sluse\images\` deleted while the box was closed, the box
+  would not start ("the chain of virtual hard disks is broken") and Try
+  again did not help; Reset was the way out. Now the open builds the image
+  again and makes the box on it, the person's files kept, with each step
+  shown.
+- **A box whose virtual machine is gone is made again when it opens**, the
+  files kept. After a reset whose build failed, the next open said "This
+  computer is not ready for Sluse" and offered no reset, so the person had
+  no way out but IT.
+- **Not run yet** on a device.
+
 ## 0.4.2
 
 **For the administrator**

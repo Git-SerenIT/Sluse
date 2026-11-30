@@ -42,7 +42,11 @@ the version read from the artifact, and publishes the MSI with the run's
 
 The version lives in the root `Cargo.toml`; the shell's `Cargo.toml` and
 the two `package.json` files must say the same, or the package build
-fails. Releases are not signed yet; check the MSI against `SHA256SUMS`.
+fails. Every push to `main` signs the five programs and the MSI in CI
+(`sign` in `ci.yml`, Azure Artifact Signing, no secret: GitHub's OIDC
+token for the environment `signing`, which admits `main` only); pull
+requests build unsigned. A release publishes the signed MSI its run
+tested. `SHA256SUMS` stays beside it.
 
 ## Layout
 
