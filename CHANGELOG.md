@@ -5,6 +5,17 @@ version's section as its notes and refuses a version without one. Each
 section says what changed for an administrator and for the person using
 Sluse, and what is still not proven.
 
+## 0.4.1
+
+Security updates to two libraries; nothing else changes.
+
+**For the administrator**
+- `url` 2.5.9 (RUSTSEC-2026-0592: a crafted nested `blob:` address could
+  overflow the stack) in Sluse Gate, Sluse Admin, the box's programs and the Sluse
+  window; `cookie` 0.18.3 (RUSTSEC-2026-0594: private cookie nonces could
+  repeat in a process that forks) in the Sluse window. No configuration
+  change; install over 0.4.0.
+
 ## 0.4.0
 
 v0.4: the box's side of the Sluse Platform. Without a platform in the
