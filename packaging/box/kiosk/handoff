@@ -1,0 +1,14 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 SerenIT ApS and Prompted EV
+#
+# An app's own link (claude://…) handed over by the sign-in browser: the
+# app that registered the scheme gets it, and the sign-in browser ends, its
+# Microsoft session with its profile (D-075). First pilot, 2026-12-01:
+# Firefox stayed in front of Claude Desktop after the sign-in. The schemes
+# and their apps are read from the apps at the base's build (install.sh).
+set -u
+scheme=${1%%:*}
+app=$(awk -v s="$scheme" '$1 == s { print $2; exit }' /usr/local/lib/sluse/handoff.list)
+[ -n "$app" ] && gio launch "$app" "$1"
+pkill -f 'sluse-signin\.'

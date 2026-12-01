@@ -5,6 +5,22 @@ version's section as its notes and refuses a version without one. Each
 section says what changed for an administrator and for the person using
 Sluse, and what is still not proven.
 
+## 0.4.5
+
+**For the person**
+- **After signing in through Microsoft, the app takes over.** The sign-in
+  browser handed Claude Desktop's link over only after asking, and then
+  stayed in front of it. Each app's own link (`claude://`, and any other
+  app in the box that has one) now opens the app without a prompt, and the
+  sign-in browser closes at that moment, its Microsoft session with it.
+- The box's build retries a download when the host's network drops for a
+  moment, instead of failing or running long.
+
+**For the administrator**
+- **The box's system is rebuilt** at the first open after this update (15
+  to 25 minutes), since the box's base changed.
+- **Not run yet** on a device.
+
 ## 0.4.4
 
 **For the person**

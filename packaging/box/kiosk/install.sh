@@ -55,7 +55,31 @@ x-scheme-handler/https=sluse-signin-browser.desktop;firefox_firefox.desktop;fire
 text/html=sluse-signin-browser.desktop;firefox_firefox.desktop;firefox.desktop;
 MIME
 install -m 0644 "$here/sway.conf" "$here/vnc.nft" "$here/no-images.lua" /usr/local/lib/sluse/
-install -m 0644 "$here/policies.json" /etc/firefox/policies/policies.json
+# Each app's own link scheme (claude://, …), read from the apps installed
+# above: Firefox hands it over without asking, since the sign-in browser's
+# profile is new each time and asked again every time; and it goes through
+# `handoff`, which ends the sign-in browser (first pilot, 2026-12-01).
+install -m 0755 "$here/handoff" /usr/local/libexec/sluse/handoff
+python3 - "$here/policies.json" <<'PY'
+import glob, json, os, re, sys
+apps = {}
+for f in sorted(glob.glob('/usr/share/applications/*.desktop')):
+    if os.path.basename(f).startswith('sluse-'):
+        continue
+    for s in re.findall(r'x-scheme-handler/([a-z][a-z0-9+.-]*)', open(f, errors='ignore').read()):
+        if s not in ('http', 'https', 'mailto', 'file', 'ftp'):
+            apps.setdefault(s, f)
+p = json.load(open(sys.argv[1]))
+p['policies']['Handlers'] = {'schemes': {s: {'action': 'useSystemDefault', 'ask': False} for s in apps}}
+p['policies']['Preferences']['security.external_protocol_requires_permission'] = {'Value': False, 'Status': 'locked'}
+json.dump(p, open('/etc/firefox/policies/policies.json', 'w'), indent=2)
+open('/usr/local/lib/sluse/handoff.list', 'w').write(''.join(f'{s} {f}\n' for s, f in apps.items()))
+open('/usr/share/applications/sluse-handoff.desktop', 'w').write(
+    '[Desktop Entry]\nType=Application\nName=Open in the app\nExec=/usr/local/libexec/sluse/handoff %u\nNoDisplay=true\n'
+    'MimeType=' + ''.join(f'x-scheme-handler/{s};' for s in apps) + '\n')
+with open('/etc/xdg/mimeapps.list', 'a') as m:
+    m.write(''.join(f'x-scheme-handler/{s}=sluse-handoff.desktop;{os.path.basename(f)};\n' for s, f in apps.items()))
+PY
 install -m 0755 "$bundle/bin/sluse-endpoint" /usr/local/bin/sluse-endpoint
 # The console (D-079); sway starts it (sway.conf).
 install -m 0755 "$bundle/bin/sluse-console" /usr/local/libexec/sluse/sluse-console

@@ -31,6 +31,10 @@ write_files:
     content: |
       Acquire::http::Proxy "http://192.168.77.1:7584";
       Acquire::https::Proxy "http://192.168.77.1:7584";
+      // A short dropout on the host's network (502s from the proxy, L1
+      // 2026-11-30) is retried, with apt's own growing pause, rather than
+      // leaving the build on the image's stale index.
+      Acquire::Retries "5";
   - path: /etc/environment
     append: true
     content: |
