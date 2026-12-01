@@ -95,6 +95,28 @@ fi
 chgrp "$(id -gn "$user")" /var/lib/sluse/vnc-rsa.pem
 chmod 0640 /var/lib/sluse/vnc-rsa.pem
 
+# The box patches itself while the person works (0.4.6, jok, 2026-12-01;
+# Q-20): Ubuntu's security fixes and the AI apps' packages from their own
+# repositories, read from the sources the apps added above. Five minutes
+# after each start, then every four hours; nothing restarted under the
+# person (needrestart only lists), no reboot: a fix that needs one takes
+# effect at the box's next open.
+sites=$(sed -n -e 's#^deb .*https\{0,1\}://\([^/ ]*\).*#\1#p' -e 's#^URIs: *https\{0,1\}://\([^/ ]*\).*#\1#p' \
+    /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources 2>/dev/null | grep -v 'ubuntu\.com$' | sort -u)
+{
+    echo 'APT::Periodic::Update-Package-Lists "always";'
+    echo 'APT::Periodic::Unattended-Upgrade "always";'
+    echo 'Unattended-Upgrade::Automatic-Reboot "false";'
+    for s in $sites; do echo "Unattended-Upgrade::Origins-Pattern:: \"site=$s\";"; done
+} > /etc/apt/apt.conf.d/52sluse-updates
+install -d /etc/needrestart/conf.d
+echo "\$nrconf{restart} = 'l'; \$nrconf{kernelhints} = 0; \$nrconf{ucodehints} = 0;" > /etc/needrestart/conf.d/sluse.conf
+for t in apt-daily apt-daily-upgrade; do
+    install -d "/etc/systemd/system/$t.timer.d"
+    printf '[Timer]\nOnCalendar=\nRandomizedDelaySec=0\nOnBootSec=%s\nOnUnitActiveSec=4h\n' \
+        "$([ $t = apt-daily ] && echo 5min || echo 7min)" > "/etc/systemd/system/$t.timer.d/sluse.conf"
+done
+
 units="sluse-home.service sluse-kiosk.service sluse-vnc.service sluse-firewall.service sluse-bootstrap.service sluse-bootstrap.path sluse-enrol.service sluse-console-log.service"
 for u in $units; do
     sed -e "s/@KIOSK_USER@/$user/g" -e "s/@UID@/$uid/g" -e "s/@GID@/$gid/g" -e "s#@HOME@#$home#g" "$here/$u" > "/etc/systemd/system/$u"

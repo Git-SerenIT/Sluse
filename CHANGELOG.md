@@ -5,6 +5,20 @@ version's section as its notes and refuses a version without one. Each
 section says what changed for an administrator and for the person using
 Sluse, and what is still not proven.
 
+## 0.4.6
+
+**For the administrator**
+- **The box keeps itself patched.** Minutes after each open, and every
+  four hours while it stays open, the box installs Ubuntu's security fixes
+  and new versions of the AI apps from their makers' repositories, through
+  the egress proxy and the hosts it already allows. Nothing restarts under
+  the person; a fix that needs a restart takes effect at the box's next
+  open. Before, the box's Ubuntu was only as current as its last build.
+- **The box's system builds faster**: the build no longer downloads every
+  Ubuntu update since Canonical's image; the box does that itself. The box's
+  system is rebuilt once more at the first open after this update.
+- **Not run yet** on a device.
+
 ## 0.4.5
 
 **For the person**

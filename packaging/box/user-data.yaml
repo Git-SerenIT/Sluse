@@ -62,8 +62,11 @@ snap:
   commands:
     - [snap, set, system, "proxy.http=http://192.168.77.1:7584", "proxy.https=http://192.168.77.1:7584"]
 package_update: true
-package_upgrade: true
+# Not upgraded here: the box patches itself minutes after each open
+# (kiosk/install.sh, 0.4.6), so the build takes Canonical's image as it is.
+package_upgrade: false
 packages:
+  - unattended-upgrades
   - chrony
   - curl
   - gnupg
