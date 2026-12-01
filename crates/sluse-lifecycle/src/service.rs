@@ -67,6 +67,12 @@ const BUILD_TIMEOUT: Duration = Duration::from_secs(60 * 60);
 /// one retry, then the next start or open (D-063).
 const BUILD_TRIES: u32 = 2;
 const BUILD_RETRY: Duration = Duration::from_secs(15 * 60);
+/// The device's part at the service's start, tried this often, this far
+/// apart: Hyper-V's management answers some seconds after boot and the
+/// service may start first ("The computer … could not be resolved" 8 s after
+/// each boot, pilot 2026-12-01).
+const DEVICE_TRIES: u32 = 10;
+const DEVICE_RETRY: Duration = Duration::from_secs(30);
 /// How long Close waits for a clean shutdown before it turns the box off:
 /// 90 s (jok, 2026-10-01: "I would say 60 s, so let's go with 90 s"). Not yet
 /// measured: on L1 a clean Close took a while and was not timed. Turning off
@@ -1166,6 +1172,13 @@ impl Service {
     /// The host's side of the segment, and the Event Log source.
     pub fn device_network(&self) -> Result<(), String> {
         let mut ready = self.device_ready.lock().unwrap_or_else(|p| p.into_inner());
+        // Checked, not remembered: the host's address can be gone after the
+        // service saw it made (pilot, 2026-12-01: device-init passed, then
+        // Front could not bind 192.168.77.1, os error 10049, until a manual
+        // `sluse device init` put it back).
+        if *ready && !host_address_up() {
+            *ready = false;
+        }
         if !*ready {
             // Front listens for the box, so the rule names Front (D-071).
             let gate = crate::run::front_binary().map_err(|e| e.to_string())?;
@@ -1178,6 +1191,14 @@ impl Service {
             }))?;
             if v["restart"] == true {
                 return Err("Restart the computer to finish installing Sluse: Hyper-V needs it.".into());
+            }
+            // A new address is tentative for a moment and cannot be bound.
+            let deadline = Instant::now() + Duration::from_secs(10);
+            while !host_address_up() {
+                if Instant::now() >= deadline {
+                    return Err(format!("{GATEWAY} is not on this computer's \"vEthernet ({SWITCH})\" adapter, though Sluse set it there"));
+                }
+                std::thread::sleep(Duration::from_millis(500));
             }
             *ready = true;
         }
@@ -1843,6 +1864,12 @@ fn wait_until_listening(listen: &str, within: Duration, mut gone: impl FnMut() -
 }
 
 /// Until `port` on `addr` accepts a connection, while `gone` says nothing.
+/// Whether the host has the boxes' address: a bind to it, which Windows
+/// refuses (10049) while the address is missing or still tentative.
+fn host_address_up() -> bool {
+    std::net::TcpListener::bind((GATEWAY, 0)).is_ok()
+}
+
 fn wait_for_port(addr: Ipv4Addr, port: u16, within: Duration, gone: impl Fn() -> Option<String>) -> Result<(), String> {
     let deadline = Instant::now() + within;
     let to = SocketAddr::from((addr, port));
@@ -1891,8 +1918,17 @@ pub fn run() -> std::process::ExitCode {
     if service.root.join("sluse.json").is_file() {
         let service = service.clone();
         std::thread::spawn(move || {
-            if let Err(e) = service.device_init() {
-                note(format_args!("the device: {e}"));
+            // No base without the device's part: a build on a device whose
+            // Hyper-V is not ready fails later and names the wrong thing.
+            // `ponytail:` a fixed retry; an open tries the device again.
+            let mut tries = 0;
+            while let Err(e) = service.device_init() {
+                tries += 1;
+                note(format_args!("the device, attempt {tries} of {DEVICE_TRIES}: {e}"));
+                if tries == DEVICE_TRIES {
+                    return;
+                }
+                std::thread::sleep(DEVICE_RETRY);
             }
             // A failed build is tried again, BUILD_TRIES times in all, so a
             // transient failure (memory, on L1 2026-09-30) does not wait for

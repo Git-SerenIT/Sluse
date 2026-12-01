@@ -5,6 +5,22 @@ version's section as its notes and refuses a version without one. Each
 section says what changed for an administrator and for the person using
 Sluse, and what is still not proven.
 
+## 0.4.4
+
+**For the person**
+- **Sluse waits for Hyper-V after a restart.** Sluse's service can start
+  before Hyper-V answers; it tried once, gave up, and the box's first build
+  then failed with a message about something else (`Convert-VHD`, or "the
+  egress proxy did not answer"). It now tries again for five minutes and
+  builds the box's disk only once the device is ready.
+- **Sluse puts the boxes' network address back when it is gone.** On a
+  pilot's device the host lost 192.168.77.1 after Sluse had set it, and
+  every open failed with "the egress proxy did not answer" until an
+  administrator ran `sluse device init`. Each open now checks the address
+  and sets it again; if it still is not there, the message says so.
+- The problem report names Sluse's real version; it said 0.0.1.
+- **Not run yet** on a device.
+
 ## 0.4.3
 
 **For the person**

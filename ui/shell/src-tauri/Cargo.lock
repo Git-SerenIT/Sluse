@@ -3697,7 +3697,7 @@ checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
 
 [[package]]
 name = "sluse-admin"
-version = "0.4.3"
+version = "0.4.4"
 dependencies = [
  "aws-lc-rs",
  "flate2",
@@ -3713,7 +3713,7 @@ dependencies = [
 
 [[package]]
 name = "sluse-proto"
-version = "0.4.3"
+version = "0.4.4"
 dependencies = [
  "chrono",
  "getrandom 0.3.4",
@@ -3726,7 +3726,7 @@ dependencies = [
 
 [[package]]
 name = "sluse-shell"
-version = "0.4.3"
+version = "0.4.4"
 dependencies = [
  "chrono",
  "serde",
